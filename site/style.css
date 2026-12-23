@@ -23,9 +23,9 @@ input:focus, select:focus { outline: 3px solid #8fd1b8; border-color: var(--acce
 .results { list-style: none; padding: 0; margin: 0; }
 .results li a { display: block; padding: .6rem .75rem; margin: .3rem 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; color: var(--ink); }
 .results li a:hover, .results li a:focus { border-color: var(--accent); background: var(--accent-bg); }
-.r-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .8rem; }
-.r-name { font-weight: 600; }
-.r-price { font-weight: 600; color: var(--accent); white-space: nowrap; }
+.r-top { display: block; }
+.r-name { display: block; font-weight: 600; }
+.r-price { display: block; font-weight: 600; color: var(--accent); }
 .r-sub, .r-brand { display: block; color: var(--muted); font-size: .9rem; }
 .badge { display: inline-block; font-size: .75rem; padding: .05rem .45rem; border-radius: 999px; background: #eef1f3; color: var(--muted); margin: .2rem .3rem 0 0; }
 .badge.ok { background: var(--accent-bg); color: var(--accent); }
