@@ -1,0 +1,8 @@
+# Raw downloads (NADAC, Medicare Part D files, RxNorm): gigabytes, re-downloaded by the pipeline. Never commit them.
+data/raw/
+# Secrets never go in the repo.
+.env
+.env.*
+# Local clutter
+.DS_Store
+node_modules/
