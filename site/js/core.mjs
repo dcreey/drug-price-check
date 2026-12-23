@@ -385,7 +385,7 @@ export function fillEstimate(product, days = 30) {
 
 export const SUPPLIES = [30, 90];
 
-/** The drug page's selections from its query string. The copay is never here. */
+/** The drug page's selections from its query string, Medicare state and plan included. The copay is never here. */
 export function readDrugParams(search) {
   const q = new URLSearchParams(search);
   const days = parseInt(q.get('days'), 10);
@@ -395,20 +395,25 @@ export function readDrugParams(search) {
     strength: q.get('strength') || '',
     days: SUPPLIES.includes(days) ? days : 30,
     qty: qty > 0 && qty < 100000 ? qty : null,
+    state: /^[A-Z]{2}$/.test(q.get('state') || '') ? q.get('state') : '',
+    plan: /^[A-Z]\d{4}-\d{3}(-\d{3})?$/.test(q.get('plan') || '') ? q.get('plan') : '',
   };
 }
 
 /**
  * The drug page's address for a set of selections: drug and strength always (the default strength can change
  * when the data does, so a shared link names it); supply only if not 30 days; quantity only if typed and not the
- * default for that supply. Never the copay or a Medicare plan.
+ * default for that supply; the Medicare state and plan when chosen (the owner's call: they are selections). Never
+ * the copay.
  */
-export function drugQuery({ drug, strength, days = 30, qty = null, defaultQty = null }) {
+export function drugQuery({ drug, strength, days = 30, qty = null, defaultQty = null, state = '', plan = '' }) {
   const q = new URLSearchParams();
   q.set('drug', drug);
   if (strength) q.set('strength', strength);
   if (days && days !== 30) q.set('days', String(days));
   if (qty != null && qty !== defaultQty) q.set('qty', String(+(+qty).toFixed(3)));
+  if (state) q.set('state', state);
+  if (state && plan) q.set('plan', plan);
   return '?' + q.toString();
 }
 

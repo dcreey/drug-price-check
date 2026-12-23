@@ -50,16 +50,18 @@ test('result prices: 30 tablets for tablets, per unit otherwise, labelled by kin
   assert.equal(fillEstimate({ ...catalog.byId.get('9'), perUnit: null }), null);
 });
 
-test('drug page address round-trips, with no copay or plan in it', () => {
-  const sel = { drug: 'atorvastatin-oral-tablet', strength: '617311', days: 90, qty: 45 };
+test('drug page address round-trips, Medicare state and plan included, never the copay', () => {
+  const sel = { drug: 'atorvastatin-oral-tablet', strength: '617311', days: 90, qty: 45, state: 'OH', plan: 'H5253-062-000' };
   const q = drugQuery({ ...sel, defaultQty: 90 });
-  assert.equal(q, '?drug=atorvastatin-oral-tablet&strength=617311&days=90&qty=45');
+  assert.equal(q, '?drug=atorvastatin-oral-tablet&strength=617311&days=90&qty=45&state=OH&plan=H5253-062-000');
   assert.deepEqual(readDrugParams(q), sel);
-  // defaults stay out: 30 days, the default quantity
+  // defaults stay out: 30 days, the default quantity, no plan
   assert.equal(drugQuery({ drug: 'a', strength: '1', days: 30, qty: 30, defaultQty: 30 }), '?drug=a&strength=1');
-  assert.deepEqual(readDrugParams('?drug=a&strength=1'), { drug: 'a', strength: '1', days: 30, qty: null });
-  // junk is ignored
-  assert.deepEqual(readDrugParams('?days=45&qty=-3&copay=20'), { drug: '', strength: '', days: 30, qty: null });
+  assert.deepEqual(readDrugParams('?drug=a&strength=1'), { drug: 'a', strength: '1', days: 30, qty: null, state: '', plan: '' });
+  // a plan only with its state
+  assert.equal(drugQuery({ drug: 'a', strength: '1', plan: 'H5253-062-000' }), '?drug=a&strength=1');
+  // junk is ignored, and a copay in the address is never read
+  assert.deepEqual(readDrugParams('?days=45&qty=-3&copay=20&state=ohio&plan=<x>'), { drug: '', strength: '', days: 30, qty: null, state: '', plan: '' });
   assert.ok(!('copay' in readDrugParams('?copay=20')));
 });
 

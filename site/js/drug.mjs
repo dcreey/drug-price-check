@@ -1,7 +1,7 @@
 // Drug Price Check: one drug's page (/drug/?drug=<slug>&strength=<RxNorm id>&days=90&qty=60).
 // The drug, strength, supply and quantity live in the address (replaceState as they change), so reload,
-// back/forward and shared links show the same prices. The copay and the Medicare plan a person picks are
-// personal: they stay in variables on this page only, never in the address or in storage, and are sent nowhere.
+// back/forward and shared links show the same prices; so do the Medicare state and plan. The copay is personal:
+// it stays in a variable on this page only, never in the address, in storage or in an Ask link.
 import {
   ASSUMPTIONS, money, defaultQuantity, unitLabel, acquisitionCost, fairCashPrice, costPlusEstimate,
   medicarePlanCost, compareCopay, memberCost, readDrugParams, drugQuery, costPlusLink, costPlusTerm, headlineKind, SUPPLIES,
@@ -42,6 +42,8 @@ async function fromUrl() {
   const product = byId && byId.g === group.i ? byId : group.default;
   state.group = group;
   state.days = p.days;
+  state.planState = p.state;
+  state.planId = p.state ? p.plan : '';
   await select(product, p.qty);
   // Pin the strength in the address, so a shared link keeps it even if the default changes with the data.
   writeUrl();
@@ -62,7 +64,7 @@ function defaultQty() {
 }
 
 function writeUrl() {
-  const url = location.pathname + drugQuery({ drug: state.group.slug, strength: state.product.id, days: state.days, qty: state.qty, defaultQty: defaultQty() });
+  const url = location.pathname + drugQuery({ drug: state.group.slug, strength: state.product.id, days: state.days, qty: state.qty, defaultQty: defaultQty(), state: state.planState, plan: state.planId });
   if (url !== location.pathname + location.search) history.replaceState(null, '', url);
 }
 
@@ -115,7 +117,7 @@ function render() {
       h('span', { id: 'copay-note', class: 'hint' }, 'Not saved or sent.')),
     h('div', { id: 'verdict', role: 'status', 'aria-live': 'polite' }));
 
-  state.ai ||= aiRow({ build: aiBuild, mineLabel: 'Include my copay and Medicare plan (off unless you tick it)' });
+  state.ai ||= aiRow({ build: aiBuild, mineLabel: 'Include my copay and Medicare plan result (off unless you tick it)' });
   $('#drug').replaceChildren(
     picks,
     h('div', { id: 'prices' }),
@@ -251,15 +253,15 @@ function medicareBox() {
     planSel.disabled = false;
     filter.disabled = false;
   };
-  sel.addEventListener('change', async () => { state.planState = sel.value; state.planId = ''; renderPlan(); if (sel.value) await fillPlans(); });
+  sel.addEventListener('change', async () => { state.planState = sel.value; state.planId = ''; writeUrl(); renderPlan(); if (sel.value) await fillPlans(); });
   filter.addEventListener('input', fillPlans);
-  planSel.addEventListener('change', () => { state.planId = planSel.value; renderPlan(); });
+  planSel.addEventListener('change', () => { state.planId = planSel.value; writeUrl(); renderPlan(); });
   if (state.planState) fillPlans();
   return h('details', { class: 'medicare', open: !!state.planId },
     h('summary', {}, 'On Medicare? Your plan’s tier and copay'),
     h('div', { class: 'fill' }, h('div', {}, h('label', { for: 'plan-state' }, 'State'), sel), h('div', { class: 'grow' }, h('label', { for: 'plan-filter' }, 'Plan'), filter, planSel)),
     h('div', { id: 'plan-result', role: 'status', 'aria-live': 'polite' }),
-    h('p', { class: 'small' }, `Medicare’s public plan files (${state.meta.sources.partd.period}, plan year 2026; 2027 plans expected around January 20, 2027). Initial coverage phase only; Extra Help lowers these amounts. Your state and plan aren’t saved or put in the address.`));
+    h('p', { class: 'small' }, `Medicare’s public plan files (${state.meta.sources.partd.period}, plan year 2026; 2027 plans expected around January 20, 2027). Initial coverage phase only; Extra Help lowers these amounts. Your state and plan are kept in the page address so a reload or shared link keeps them; nothing is sent anywhere.`));
 }
 
 async function renderPlan() {

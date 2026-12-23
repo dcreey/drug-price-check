@@ -23,7 +23,7 @@ You can type a copay to compare against these. People on Medicare can pick their
 
 - **Search shows each drug once** (3,042 drugs from 5,669 products), with its price for a 30-day supply at its usual strength, or the strength typed ("atorvastatin 20"). Liquids, inhalers and pens show a per-unit price. Grouping and default rules: DECISIONS 17–19.
 - **Each drug has its own page**, `/drug/?drug=<slug>&strength=<RxNorm id>`, with strength, supply and quantity as selectors. It fits one screen on a phone (375×812) and a laptop (1280×800); detail is behind expanders. Screenshots: `docs/screenshots/2-prices.jpg` (laptop), `5-mobile.jpg` (phone).
-- **Everything a person picks is in the address**: the search, drug, strength, supply and quantity. Reload, Back/Forward and pasted links restore them. The copay and the Medicare plan never go there (DECISIONS 21). Old `/#/drug/<id>` links redirect.
+- **Everything a person picks is in the address**: the search, drug, strength, supply and quantity. Reload, Back/Forward and pasted links restore them. The Medicare state and plan are there too; the copay never is (DECISIONS 21). Old `/#/drug/<id>` links redirect.
 - **Cost Plus link** opens their medication search page: they have no search address, irregular per-drug addresses, and terms that forbid reading their site by software (DECISIONS 22).
 - **Copy for AI** on search results and drug pages, with Ask Claude / ChatGPT / Grok / Perplexity links (DECISIONS 24). `docs/screenshots/6-copy-for-ai.jpg`.
 - **`robots.txt`, `llms.txt` and `sitemap.xml`** added (the sitemap is rebuilt with the data and lists every drug page); the weekly workflow now carries `site/sitemap.xml` and `validate.mjs` checks it.
@@ -60,7 +60,7 @@ More detail is in RESEARCH.md.
   - `validate.mjs` passes.
   - Raw downloads (about 3 GB) are gitignored.
 - **Website.** Plain HTML, CSS and JS with a strict CSP (`default-src 'none'`, `script-src 'self'`) and no outside scripts. It has search, price cards with a source and date on each price, brand rows labelled "before rebates", the copay verdict with caveats, the Medicare plan lookup, and an explanation of every number.
-- **Privacy.** The copay and Medicare plan are never in the URL, never stored, never sent. The address holds the search, drug, strength, supply and quantity.
+- **Privacy.** The copay is never in the URL, never stored, never sent. The address holds the search, drug, strength, supply, quantity and Medicare state and plan.
 - **Tests (`node --test`, 58 at the time; 86 now).**
   - Matching: brands, strengths, prefixes, ER vs IR, salts, mcg/mg/%/mg-per-mL conversion, junk input.
   - Price math: acquisition, cost-based cash, Cost Plus, Medicare, copay verdict margins, coinsurance with min and max, formatting.
