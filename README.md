@@ -9,13 +9,13 @@ People often pay more for a prescription with their insurance than they would pa
 - **A low-markup mail-order price:** using Cost Plus Drugs' published formula.
 - **What Medicare drug plans pay pharmacies for it:** the spread across every plan. Anyone on Medicare can also pick their own plan and see the drug's tier and copay.
 
-Type in the copay your pharmacy quoted, and the site tells you whether paying cash could be cheaper. **It works best for generic drugs.** For brand-name drugs the real price is hidden by confidential rebates, and the site says so. The copay you type never leaves your browser.
+Search by name ("atorvastatin", "Lipitor 40", "metformin ER"): each drug appears once, with its price for a 30-day supply at its usual strength. Its page has the strengths and supply as selectors and shows every price on one screen. Type in the copay your pharmacy quoted, and the site tells you whether paying cash could be cheaper. A "Copy for AI" button takes what's on screen to your own AI chat. **It works best for generic drugs.** For brand-name drugs the real price is hidden by confidential rebates, and the site says so. The copay you type never leaves your browser.
 
 Project page (plain-words description and the "Check it with AI" prompt): **https://usefulailab.org/projects/drug-price-check**
 
 Status: **proof of concept.** No pharmacist has reviewed it yet; see [REPORT.md](REPORT.md).
 
-![Prices for metformin 500 mg](docs/screenshots/2-prices.jpg)
+![The page for atorvastatin oral tablet: strength and supply, each price on one line, the copay check](docs/screenshots/2-prices.jpg)
 
 ## What it costs
 
@@ -49,9 +49,9 @@ node pipeline/validate.mjs         # the same data check the weekly job uses
 | --- | --- |
 | `pipeline/fetch.mjs` | Finds the newest NADAC year (data.medicaid.gov catalog), RxNorm prescribable release (nlm.nih.gov) and Part D quarter (data.cms.gov catalog). Downloads only what changed. |
 | `pipeline/partd.mjs` | Quarterly. Streams the 2 GB Part D pricing file one plan at a time, and keeps, for each drug product, the 10th, 50th and 90th percentile of plan unit costs. Also keeps formulary tiers and restrictions, plan cost sharing, and plans by state. |
-| `pipeline/build.mjs` | Weekly. Takes the newest NADAC week, matches NDCs to RxNorm products (99.8% match), and writes `site/data/index.json` (search), `site/data/p/*.json` (prices, 64 shards), `site/data/plans/*.json` (Medicare plans by state) and `site/data/meta.json` (sources and dates). |
+| `pipeline/build.mjs` | Weekly. Takes the newest NADAC week, matches NDCs to RxNorm products (99.8% match), groups the strengths of each drug (`pipeline/lib/group.mjs`), and writes `site/data/index.json` (search: products, drugs, and each one's default strength and search price), `site/data/p/*.json` (prices, 64 shards), `site/data/plans/*.json` (Medicare plans by state), `site/data/meta.json` (sources and dates) and `site/sitemap.xml`. |
 | `site/js/core.mjs` | Matching and price math, shared by the page, the pipeline and the tests. All assumptions are in `ASSUMPTIONS`. |
-| `site/js/app.mjs` | The page. It loads data only from its own site and sends nothing anywhere. |
+| `site/js/app.mjs`, `site/js/drug.mjs` | The search page (`/?q=...`) and the drug page (`/drug/?drug=...&strength=...&days=...&qty=...`). Searches and selections live in the address, so reload, back and shared links show the same thing; the copay and Medicare plan never do. They load data only from this site and send nothing anywhere. `ui.mjs` holds what both share, `share.mjs` the "Copy for AI" text and links. |
 | `.github/workflows/update.yml` | Every Thursday: fetch, build, test, check, and open the "Weekly drug prices" pull request. Nothing goes live until a person merges it. |
 
 The research behind the numbers is in [RESEARCH.md](RESEARCH.md), each source and its terms in [SOURCES.md](SOURCES.md), and the choices made without the owner in [DECISIONS.md](DECISIONS.md).
