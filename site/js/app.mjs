@@ -2,7 +2,7 @@
 // The copay you type is kept in a variable on this page only: not in the address, not in storage.
 import {
   ASSUMPTIONS, search, money, defaultQuantity, unitLabel, acquisitionCost, fairCashPrice, costPlusEstimate,
-  medicarePlanCost, compareCopay, memberCost,
+  medicarePlanCost, compareCopay, memberCost, shardOf,
 } from './core.mjs';
 
 const $ = (sel) => document.querySelector(sel);
@@ -21,11 +21,6 @@ function h(tag, attrs, ...children) {
   return el;
 }
 
-function shardOf(id) {
-  let x = 0;
-  for (const c of String(id)) x = (x * 31 + c.charCodeAt(0)) >>> 0;
-  return x % (state.meta ? state.meta.shards : 64);
-}
 
 async function getJson(path) {
   const r = await fetch(path, { credentials: 'omit' });
@@ -34,7 +29,7 @@ async function getJson(path) {
 }
 
 async function loadProduct(id) {
-  const s = shardOf(id);
+  const s = shardOf(id, state.meta ? state.meta.shards : 64);
   if (!state.shards.has(s)) state.shards.set(s, getJson(`data/p/${s}.json`));
   const shard = await state.shards.get(s);
   return shard[id] || null;
@@ -117,6 +112,7 @@ function renderDrug() {
     h('h2', {}, d.name),
     d.brands ? h('p', { class: 'small' }, `Brand names: ${d.brands.join(', ')}`) : null,
     d.otc ? h('p', { class: 'small' }, 'Also sold over the counter. Over-the-counter prices vary a lot by store.') : null,
+    d.selected ? h('p', { class: 'small' }, 'One of the drugs whose Medicare price was negotiated under the Drug Price Negotiation Program; Medicare plan prices for it may change.') : null,
     !isGeneric && d.brandNadac ? h('p', { class: 'warn' }, 'No generic price for this product. The prices below are for the brand-name drug, before the confidential rebates drug makers pay insurers, so the real net price is hidden. Ask whether a generic exists.') : null,
     !d.nadac && !d.brandNadac ? h('p', { class: 'warn' }, 'Medicaid’s pharmacy survey has no price for this product (often a brand-name or specialty drug). Only what Medicare drug plans pay is shown.') : null);
 

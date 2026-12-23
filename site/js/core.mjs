@@ -81,13 +81,34 @@ export function normalize(text) {
     .replace(/\s+/g, ' ');
 }
 
-/** Words of a search, with aliases expanded and filler dropped. */
+/**
+ * The parts of a search: words (aliases expanded, filler dropped) and strengths. A strength is an array of
+ * numbers it may be written as in RxNorm, which uses mg and mg/mL: "50 mcg" -> [50, 0.05];
+ * "400 mg/5 mL" -> [80]; "0.1%" -> [0.1, 1] (0.1% = 1 mg/mL or 1 mg/g).
+ */
 export function queryTokens(query) {
-  const out = [];
+  const words = [];
   for (const word of normalize(query).split(' ')) {
     if (!word) continue;
-    const expanded = ALIASES[word] || word;
-    for (const w of expanded.split(' ')) if (!STOP.has(w)) out.push(w);
+    for (const w of (ALIASES[word] || word).split(' ')) words.push(w);
+  }
+  const out = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (isNumber(w)) {
+      const n = parseFloat(w);
+      const u = words[i + 1];
+      if ((u === 'mg' || u === 'mcg') && isNumber(words[i + 2] || '') && words[i + 3] === 'ml') {
+        const per = n / parseFloat(words[i + 2]);
+        out.push(u === 'mcg' ? [per, per / 1000] : [per]);
+        i += 3;
+      } else if (u === 'mcg') { out.push([n, n / 1000]); i += 1; }
+      else if (u === 'mg' && n < 1) { out.push([n, n * 1000]); i += 1; }
+      else if (u === '%') { out.push([n, n * 10]); i += 1; }
+      else out.push([n]);
+      continue;
+    }
+    if (!STOP.has(w) && w !== '%' && w !== 'ml') out.push(w);
   }
   return out;
 }
@@ -116,6 +137,7 @@ function isNumber(w) {
 export function search(products, query, limit = 50) {
   const tokens = queryTokens(query);
   if (tokens.length === 0) return [];
+  const words = tokens.filter((t) => typeof t === 'string');
   const results = [];
   for (const p of products) {
     const terms = p._terms || (p._terms = toTermList(p));
@@ -123,20 +145,28 @@ export function search(products, query, limit = 50) {
     let ok = true;
     for (const t of tokens) {
       let best = 0;
-      for (const term of terms) {
-        if (term === t) { best = 3; break; }
-        if (!isNumber(t) && t.length >= 2 && term.startsWith(t)) best = Math.max(best, 2);
+      if (Array.isArray(t)) {
+        for (const term of terms) {
+          if (isNumber(term) && t.some((n) => Math.abs(parseFloat(term) - n) <= 1e-9 * Math.max(1, n))) { best = 3; break; }
+        }
+      } else {
+        for (const term of terms) {
+          if (term === t) { best = 3; break; }
+          if (t.length >= 2 && term.startsWith(t)) best = Math.max(best, 2);
+        }
       }
       if (best === 0) { ok = false; break; }
       score += best;
     }
     if (!ok) continue;
     // Prefer a product whose ingredient or brand is what was typed, over one that merely contains it.
-    const first = tokens[0];
-    const names = (p.ingredients || []).concat(p.brands || []).map((n) => normalize(n));
-    if (names.some((n) => n === tokens.filter((t) => !isNumber(t)).join(' '))) score += 6;
-    else if (names.some((n) => n === first || n.startsWith(first + ' '))) score += 4;
-    else if (names.some((n) => n.split(' ').some((w) => w.startsWith(first)))) score += 2;
+    if (words.length) {
+      const first = words[0];
+      const names = (p.ingredients || []).concat(p.brands || []).map((n) => normalize(n));
+      if (names.some((n) => n === words.join(' '))) score += 6;
+      else if (names.some((n) => n === first || n.startsWith(first + ' '))) score += 4;
+      else if (names.some((n) => n.split(' ').some((w) => w.startsWith(first)))) score += 2;
+    }
     if ((p.ingredients || []).length === 1) score += 1;
     if (p.price) score += 1; // has a NADAC price
     results.push({ product: p, score });
@@ -182,7 +212,11 @@ export function cents(x) {
 /** Format dollars: $4.08, or $0.023 for small per-unit prices. */
 export function money(x, perUnit = false) {
   if (x == null || !isFinite(x)) return '—';
-  if (perUnit && Math.abs(x) < 1) return '$' + x.toFixed(x < 0.1 ? 4 : 3).replace(/0+$/, '').replace(/\.$/, '.00');
+  if (perUnit && Math.abs(x) < 1) {
+    let s = x.toFixed(x < 0.1 ? 4 : 3);
+    while (s.endsWith('0') && s.split('.')[1].length > 2) s = s.slice(0, -1);
+    return '$' + s;
+  }
   return '$' + cents(x).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
@@ -240,7 +274,7 @@ export function medicarePlanCost(unitCost, quantity, fee = ASSUMPTIONS.partDDisp
  */
 export function compareCopay(copay, options) {
   const valid = (options || []).filter((o) => o && o.price != null && isFinite(o.price));
-  if (!(copay >= 0) || valid.length === 0) return { cheapest: null, savings: 0, verdict: null };
+  if (typeof copay !== 'number' || !(copay >= 0) || valid.length === 0) return { cheapest: null, savings: 0, verdict: null };
   const cheapest = valid.reduce((a, b) => (b.price < a.price ? b : a));
   const diff = copay - cheapest.price;
   const margin = Math.max(2, 0.1 * copay);
@@ -276,4 +310,11 @@ export function percentile(sorted, p) {
   const lo = Math.floor(i);
   const hi = Math.ceil(i);
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+}
+
+/** Which of the price-detail files (data/p/<n>.json) holds a product. The pipeline writes with it; the page reads with it. */
+export function shardOf(id, shards = 64) {
+  let h = 0;
+  for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h % shards;
 }

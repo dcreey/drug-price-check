@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node
 import { join } from 'node:path';
 import { fileLines, parseCsvLine, isoDate } from './lib/io.mjs';
 import { loadRxNorm } from './lib/rxnorm.mjs';
-import { prettyName, percentile, ASSUMPTIONS } from '../site/js/core.mjs';
+import { prettyName, percentile, shardOf, ASSUMPTIONS } from '../site/js/core.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, all) => (v.startsWith('--') ? a.concat([[v.slice(2), all[i + 1]]]) : a), []));
 const ROOT = new URL('..', import.meta.url).pathname;
@@ -22,12 +22,6 @@ const PARTD = args.partd || join(ROOT, 'data/derived/partd.json');
 const OUT = args.out || join(ROOT, 'site/data');
 export const SHARDS = 64;
 
-/** Which shard file a product's details live in. Same function in the page (app.js). */
-export function shardOf(id) {
-  let h = 0;
-  for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return h % SHARDS;
-}
 
 function median(values) {
   const s = values.slice().sort((a, b) => a - b);
@@ -149,7 +143,7 @@ export async function build() {
       if (pd.flags) d.flags = pd.flags;
       if (pd.selected) d.selected = 1;
     }
-    shards[shardOf(p.id)][p.id] = d;
+    shards[shardOf(p.id, SHARDS)][p.id] = d;
     // index row: [id, name, ingredients, brands, extra search words, flags]
     const flags = (d.nadac ? 1 : 0) | (d.brandNadac ? 2 : 0) | (d.partd ? 4 : 0) | (d.otc ? 8 : 0);
     const extra = salts.map((s) => s.toLowerCase()).join(' ');
