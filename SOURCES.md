@@ -1,0 +1,36 @@
+# Sources
+
+Every source is public and free, and none needs an account or key. Raw downloads go in `data/raw/` and are never committed. The pipeline downloads one file at a time, only when a newer one is published, with a plain User-Agent (`drug-price-check/0.1 (open-source public data pipeline)`), and only from the hosts listed in `pipeline/fetch.mjs`.
+
+## Data the site uses
+
+| Source | Publisher | What we take | URL | Terms |
+| --- | --- | --- | --- | --- |
+| NADAC (National Average Drug Acquisition Cost), yearly dataset, weekly rows | CMS, data.medicaid.gov | The newest week: NDC, description, per-unit price, unit, OTC, brand/generic class, effective date | Catalog: https://data.medicaid.gov/api/1/search?fulltext=NADAC ; file used: https://download.medicaid.gov/data/nadac-national-average-drug-acquisition-cost-12-23-2026.csv | License field: US public domain (https://www.usa.gov/publicdomain/label/1.0/) |
+| Quarterly Prescription Drug Plan Formulary, Pharmacy Network, and Pricing Information (2026-09-01 release) | CMS, data.cms.gov | Plan unit costs by NDC (spread across plans), formulary tiers and restrictions, plan cost sharing, plan names and areas | Catalog: https://data.cms.gov/data.json ; file used: https://data.cms.gov/sites/default/files/2026-10/062e9434-ed9d-4e83-abbd-4d64eb375949/SPUF_2026_20261007.zip ; layout: https://data.cms.gov/sites/default/files/2025-10/83da019f-fa24-483e-87de-cc089780a6a5/SPUFRecordLayout-2026.pdf ; methodology: https://data.cms.gov/sites/default/files/2025-10/cf6b8476-ca42-48c6-9fc4-281b08c6ea87/Methodology-SPUF-2026.pdf | License field: US government work (https://www.usa.gov/government-works). The catalog entry asks users to read its "Agreement for Use"; a person should read it before release (not retrieved: the landing page needs a browser) |
+| RxNorm, Current Prescribable Content (2026-12-07) | U.S. National Library of Medicine | NDC to product, product names, brand names, ingredients, salts | https://www.nlm.nih.gov/research/umls/rxnorm/docs/rxnormfiles.html ; file used: https://download.nlm.nih.gov/rxnorm/RxNorm_full_prescribe_12072026.zip | NLM: "without any licensing restrictions", no UMLS login (https://www.nlm.nih.gov/research/umls/rxnorm/docs/prescribe.html). Credited on the page |
+
+## Facts the page states (not data files)
+
+| Fact | Source |
+| --- | --- |
+| State Medicaid professional dispensing fees, about $10–$13 (e.g. AL $10.64, AK $11.80) | medicaid.gov, "Medicaid Covered Outpatient Prescription Drug Reimbursement Information by State, Quarter Ending September 2026" (https://www.medicaid.gov/medicaid-prescription-reimbursement-quarter-ending-sep-2026.pdf). Read through WebFetch: the site returns 403 to curl |
+| Part D generic dispensing fee median $0.30 | Our own sample of the Part D pharmacy network file (part 6, every 20th retail row, 1.64 million rows) |
+| Cost Plus Drugs formula: cost + 15% + $5 pharmacy fee + $5.25 shipping | Cost Plus Drugs FAQ as quoted in search results (https://costplusdrugs.com/faq/ returns 403 to scripts); NerdWallet, "Can Cost Plus Drugs Save Medicare Members Money?" (https://www.nerdwallet.com/article/insurance/medicare/cost-plus-drugs-medicare). The fee amounts conflict between sources; a person must check them on costplusdrugs.com |
+| Transparency in Coverage final rule doesn't implement the Rx file | 91 FR 63748, 2026-10-06 (https://www.federalregister.gov/documents/2026/10/06/2026-20447/transparency-in-coverage ; full text via the Federal Register API) |
+| Rx file schedule: schema around 2027-05-28, publishing by 2027-12-31, monthly | FAQs about ACA Implementation Part 76, 2026-11-17 (https://www.dol.gov/agencies/ebsa/about-ebsa/our-activities/resource-center/faqs/aca-part-76) |
+| Part D out-of-pocket threshold $2,100 (2026) and $2,400 (2027); deductible $615 and $700 | Secondary sources citing CMS (Humana, UnitedHealthcare and Kiplinger pages on 2027 Part D changes). The CMS announcement wasn't retrieved; check https://www.cms.gov before release |
+| Gag-clause bans: Patient Right to Know Drug Prices Act and Know the Lowest Price Act (October 2018) | Public Laws 115-263 and 115-262 (general knowledge; check the citation) |
+| How discount cards are paid; GoodRx fees about 14.4%; "79% off U&C" | Drug Channels, "How GoodRx's rapid growth creates..." (https://www.drugchannels.net/2021/03/how-goodrxs-rapid-growth-creates.html); Ohio State College of Pharmacy, "Prescription discount cards: who do they benefit?" (https://pharmacy.osu.edu/news/prescription-discount-cards-who-do-they-benefit-who-do-they-hurt) |
+
+## Links on the page (no data taken)
+
+- https://costplusdrugs.com/ (to check a real Cost Plus price)
+- https://data.medicaid.gov/, the data.cms.gov Part D dataset page, and https://www.nlm.nih.gov/research/umls/rxnorm/ (credits)
+- https://usefulailab.org/projects/drug-price-check
+
+## Not used
+
+- Cost Plus Drugs prices: no download or API found, and the site blocks scripts. We link instead of scraping.
+- Discount-card prices (GoodRx and others): proprietary.
+- The full RxNorm release: needs a UMLS account. The prescribable subset is enough.
