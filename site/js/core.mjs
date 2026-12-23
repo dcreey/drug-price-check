@@ -187,11 +187,22 @@ export function money(x, perUnit = false) {
 }
 
 /**
- * A sensible starting quantity for a fill. Pills (EA) default to one a day for the days supply; liquids,
- * creams, inhalers and injectables (ML, GM) have no safe default, so the person enters the amount on the label.
+ * A sensible starting quantity for a fill: one tablet or capsule a day for the days supply. Anything else has
+ * no safe default (NADAC prices liquids per mL, creams and many inhalers per gram, and "each" can mean one
+ * blister of a Diskus or one patch), so the person enters the amount on the label.
  */
-export function defaultQuantity(unit, days = 30) {
-  return unit === 'EA' ? days : null;
+export function defaultQuantity(unit, days = 30, name = '') {
+  if (unit === 'EA' && /tablet|capsule/i.test(name) && !/pack|kit/i.test(name)) return days;
+  return null;
+}
+
+/** What one unit is called, for "30 tablets" or "10 mL". */
+export function unitLabel(unit, name = '', n = 2) {
+  if (unit === 'ML') return 'mL';
+  if (unit === 'GM') return 'g';
+  if (/capsule/i.test(name)) return n === 1 ? 'capsule' : 'capsules';
+  if (/tablet/i.test(name)) return n === 1 ? 'tablet' : 'tablets';
+  return n === 1 ? 'unit' : 'units';
 }
 
 /** Pharmacy's cost for the drug alone: NADAC per unit x units. */
