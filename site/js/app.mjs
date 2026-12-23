@@ -154,7 +154,7 @@ function priceCard(title, amount, lines, cls = '') {
 function cashOptions(d, qty) {
   const opts = [];
   if (d.nadac && qty) {
-    opts.push({ key: 'fair', label: 'a fair cash price (pharmacy cost + typical fee)', price: fairCashPrice(d.nadac.perUnit, qty) });
+    opts.push({ key: 'fair', label: 'a cost-based cash price (pharmacy cost + typical fee)', price: fairCashPrice(d.nadac.perUnit, qty) });
     const cp = costPlusEstimate(d.nadac.perUnit, qty);
     opts.push({ key: 'costplus', label: 'a Cost Plus-style mail-order price', price: cp.total });
   }
@@ -180,9 +180,9 @@ function renderPrices() {
       d.nadac.min !== d.nadac.max ? `Package codes for this drug range from ${money(d.nadac.min, true)} to ${money(d.nadac.max, true)} per ${label(1)}; the middle value is shown.` : null,
     ].filter(Boolean)));
     const fair = fairCashPrice(per, qty);
-    cards.push(priceCard('A fair cash price', fair != null ? money(fair) : '—', [
+    cards.push(priceCard('Cost-based cash price', fair != null ? money(fair) : '—', [
       `What the pharmacy paid plus ${money(A.dispensingFee)} for filling it. Most state Medicaid programs pay pharmacies $${A.dispensingFeeRange[0]}–$${A.dispensingFeeRange[1]} per prescription for that work.`,
-      'Many pharmacies charge more than this as their “usual and customary” cash price; some charge less. Ask for the cash price.',
+      'Many pharmacies charge more than this as their “usual and customary” cash price. For cheap generics, discount cards and $4 generic lists can be lower. Ask for the cash price.',
     ], 'main'));
     const cp = costPlusEstimate(per, qty);
     cards.push(priceCard('Low-markup mail order (Cost Plus-style)', cp ? money(cp.total) : '—', [
@@ -210,7 +210,7 @@ function renderPrices() {
     });
     const pb = d.partd && d.partd.b && (d.partd.b[String(state.days)] || d.partd.b['30']);
     cards.push(h('div', { class: 'card brand' }, h('h3', {}, 'Brand name: what pharmacies pay'), h('ul', {}, rows),
-      pb && pb[3] >= 5 ? h('p', { class: 'small' }, `Medicare plans pay a typical ${money(pb[1], true)} per ${label(1)} for the brand (${pb[3]} plans).`) : null,
+      pb && pb[3] >= 5 && d.nadac ? h('p', { class: 'small' }, `Medicare plans pay a typical ${money(pb[1], true)} per ${label(1)} for the brand (${pb[3]} plans).`) : null,
       h('p', { class: 'small' }, 'Before rebates. Drug makers pay insurers and their pharmacy benefit managers confidential rebates on brand-name drugs, so the real net price is lower and isn’t public. Your copay may be based on the higher price.')));
   }
 
@@ -236,7 +236,7 @@ function renderVerdict() {
     h('li', {}, 'Ask the pharmacist: “What is your cash price for this?” Pharmacists are allowed to tell you when cash is cheaper (federal laws since 2018 ban the contract “gag clauses” that stopped them).'),
     h('li', {}, 'A cash purchase usually doesn’t count toward your insurance deductible or out-of-pocket maximum. If you’re close to reaching yours, the copay can be the better deal over the year.'),
     h('li', {}, 'On Medicare: drugs bought outside your plan usually don’t count toward the yearly out-of-pocket cap ($2,100 in 2026, $2,400 in 2027) unless the purchase is submitted to the plan. Ask your plan before you rely on it.'),
-    h('li', {}, 'Free discount cards (from the pharmacy or websites) set their own cash prices, which can be lower than the pharmacy’s regular cash price.'));
+    h('li', {}, 'Free discount cards (from the pharmacy or websites) set their own cash prices, which can be lower than the pharmacy’s regular cash price and, for cheap generics, lower than the estimates here.'));
   let msg;
   if (r.verdict === 'cash-cheaper') msg = h('p', { class: 'verdict good' }, h('strong', {}, `Paying cash could save about ${money(r.savings)}.`), ` Your copay of ${money(state.copay)} is more than ${r.cheapest.label} (${money(r.cheapest.price)}).`);
   else if (r.verdict === 'about-same') msg = h('p', { class: 'verdict' }, h('strong', {}, 'About the same.'), ` Your copay of ${money(state.copay)} is close to ${r.cheapest.label} (${money(r.cheapest.price)}).`);
@@ -310,8 +310,8 @@ async function renderPlan() {
   ];
   if (c) {
     lines.push(h('ul', {},
-      h('li', {}, `Preferred pharmacy: ${desc(c.pref)}`),
-      h('li', {}, `Standard pharmacy: ${desc(c.std)}`),
+      c.pref ? h('li', {}, `${c.std ? 'Preferred pharmacy' : 'In-network pharmacy'}: ${desc(c.pref)}`) : null,
+      c.std ? h('li', {}, `${c.pref ? 'Standard pharmacy' : 'In-network pharmacy'}: ${desc(c.std)}`) : null,
       c.mail ? h('li', {}, `Mail order: ${desc(c.mail)}`) : null));
     if (c.ded && plan.deductible) lines.push(h('p', { class: 'small' }, `The plan’s ${money(plan.deductible)} deductible applies to this tier: until you’ve paid it this year, you pay the plan’s full price${planPrice ? ` (about ${money(planPrice)})` : ''}.`));
     const first = memberCost(rowObj(c.pref || c.std), planPrice);
@@ -332,7 +332,7 @@ function explainBox(d) {
     h('summary', {}, 'How these prices are worked out'),
     h('ul', { class: 'small' },
       h('li', {}, h('strong', {}, 'What pharmacies pay: '), 'NADAC (National Average Drug Acquisition Cost), Medicaid’s weekly survey of the invoice prices retail pharmacies pay. It is an average: a given pharmacy may pay more or less. NADAC leaves out off-invoice discounts and rebates.'),
-      h('li', {}, h('strong', {}, 'Fair cash price: '), `NADAC × quantity + ${money(A.dispensingFee)}. The fee stands for the pharmacy’s cost of filling a prescription; state Medicaid programs pay $${A.dispensingFeeRange[0]}–$${A.dispensingFeeRange[1]}.`),
+      h('li', {}, h('strong', {}, 'Cost-based cash price: '), `NADAC × quantity + ${money(A.dispensingFee)}. The fee stands for the pharmacy’s cost of filling a prescription; state Medicaid programs pay $${A.dispensingFeeRange[0]}–$${A.dispensingFeeRange[1]}.`),
       h('li', {}, h('strong', {}, 'Cost Plus-style: '), `NADAC × quantity × ${1 + A.costPlus.markup} + ${money(A.costPlus.pharmacyFee)} pharmacy fee + ${money(A.costPlus.shipping)} shipping, the formula Cost Plus Drugs publishes (their own drug cost replaced by NADAC).`),
       h('li', {}, h('strong', {}, 'Medicare plans: '), 'The middle of what each Medicare drug plan says it pays in-area retail pharmacies per unit, from Medicare’s quarterly public file, plus their typical generic dispensing fee (about 30 cents). Leaves out manufacturer discounts and rebates.'),
       h('li', {}, h('strong', {}, 'Matching: '), 'Drugs are matched by ingredient, strength and form through RxNorm, the National Library of Medicine’s drug vocabulary. Different salts of the same drug (for example metoprolol tartrate and succinate) are different products.'),

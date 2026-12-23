@@ -217,7 +217,8 @@ export function cents(x) {
 export function money(x, perUnit = false) {
   if (x == null || !isFinite(x)) return '—';
   if (perUnit && Math.abs(x) < 1) {
-    let s = x.toFixed(x < 0.1 ? 4 : 3);
+    let s = x < 0.1 ? x.toPrecision(3) : x.toFixed(3);
+    if (s.includes('e')) s = x.toFixed(6);
     while (s.endsWith('0') && s.split('.')[1].length > 2) s = s.slice(0, -1);
     return '$' + s;
   }

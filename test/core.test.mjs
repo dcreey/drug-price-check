@@ -194,5 +194,8 @@ test('money formatting', () => {
   assert.equal(money(1234.5), '$1,234.50');
   assert.equal(money(0.02258, true), '$0.0226');
   assert.equal(money(0.5, true), '$0.50');
+  assert.equal(money(0.00999, true), '$0.00999');
+  assert.equal(money(0.0571, true), '$0.0571');
+  assert.equal(money(0.161, true), '$0.161');
   assert.equal(money(null), '—');
 });
