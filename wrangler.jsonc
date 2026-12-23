@@ -1,0 +1,7 @@
+// Cloudflare Workers static site: no build step; `npx wrangler deploy` publishes site/ as it is.
+// site/_headers sets the security headers. No Worker code runs: files only.
+{
+  "name": "drug-price-check",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./site" }
+}
