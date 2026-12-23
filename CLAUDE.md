@@ -1,0 +1,21 @@
+# Drug Price Check
+
+Static website plus a data pipeline. No framework, no dependencies (Node's standard library only), no backend.
+
+- `site/`: the website. `index.html`, `style.css`, `js/app.mjs` (page), `js/core.mjs` (matching and price math, shared with the pipeline and tests), `data/` (generated, committed).
+- `pipeline/`: `fetch.mjs` (downloads into `data/raw/`, never committed), `partd.mjs` (quarterly Medicare files -> `data/derived/partd.json`), `build.mjs` (weekly -> `site/data/`), `validate.mjs` (data check used by CI and the weekly workflow).
+- `test/`: `node --test`. Serve locally with `python3 -m http.server 8931 --directory site`.
+- Never commit `data/raw/` (gigabytes). Assumptions (dispensing fee, Cost Plus formula) live in `ASSUMPTIONS` in `site/js/core.mjs`; change them there and in RESEARCH.md together.
+- The page never sends what a person types anywhere, never puts a copay in the URL, and never tells anyone to stop or switch a drug.
+
+<!-- lab-rules:start -->
+## Useful AI Lab rules
+
+This repository is part of the Useful AI Lab (usefulailab.org). The full rules, and the script that checks them, are in the lab's site repo: `docs/lab-rules.md` and `tools/audit-repos.js` in github.com/dcreey/useful-ai-lab. In short:
+
+- No running cost: no paid servers or paid/metered APIs, AI included. No tracking, ads or third-party scripts.
+- No secrets in the repo, ever. No private tooling blocks (such as `rtk-instructions`) in committed files.
+- Pin everything: actions by commit SHA with the version as a comment, containers by digest, dependencies in a lock file or `==`, tools a workflow installs by version, downloaded binaries by sha256.
+- Workflows: top-level `permissions:`, `persist-credentials: false` on checkout, values reach `run:` scripts through `env:`. Keep the Security workflow, CI and Dependabot green.
+- Commit freely; push to main only when the owner says so (main is live).
+<!-- lab-rules:end -->

@@ -1,0 +1,119 @@
+# Once a week: downloads the newest NADAC week (Medicaid's survey of what pharmacies pay, published on Wednesdays),
+# the newest RxNorm release, and, when Medicare has published a new quarter (about 2.5 GB, four times a year), the
+# Part D plan files; turns them into the small files in site/data; and proposes them as one pull request,
+# "Weekly drug prices". Nothing is published until a person merges it.
+#
+# Two jobs, so the code that downloads files never holds a key that can change the repository:
+#   read     downloads and builds with read-only access and no secrets, and hands over the data files
+#   propose  never downloads anything; checks those files with pipeline/validate.js as it is on main (fixed
+#            shapes, sane prices, limits on a week's change) and only if they pass puts them in the pull request.
+#            If they fail, the run fails (GitHub emails the owner about a failed scheduled run) and nothing is proposed.
+# No step uses AI. Everything runs on GitHub's free runners for public repositories.
+name: 'Update drug prices'
+
+on:
+  schedule:
+    - cron: '41 14 * * 4'   # Thursdays, 14:41 UTC (NADAC usually posts on Wednesday)
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: 'update'
+  cancel-in-progress: false
+
+jobs:
+  read:
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 120
+    permissions:
+      contents: 'read'
+    steps:
+      - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce' # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: 'Download sources that changed'
+        id: 'fetch'
+        run: |
+          node pipeline/fetch.mjs --partd | tee "$RUNNER_TEMP/fetch.log"
+          if grep -q '^PARTD_NEW=1$' "$RUNNER_TEMP/fetch.log"; then echo "partd=1" >> "$GITHUB_OUTPUT"; fi
+
+      - name: 'Medicare Part D (new quarter only)'
+        if: steps.fetch.outputs.partd == '1'
+        run: 'node pipeline/partd.mjs'
+
+      - name: 'Build site data'
+        run: 'node pipeline/build.mjs'
+
+      - name: 'Tests against the new data'
+        run: 'node --test'
+
+      - name: 'Collect the data files'
+        run: |
+          mkdir -p out/site out/data
+          cp -R site/data out/site/
+          cp -R data/derived out/data/
+          find out -type f | wc -l
+
+      - uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # v7.0.2
+        with:
+          name: 'weekly-data'
+          path: 'out/'
+          retention-days: 14
+
+  propose:
+    needs: 'read'
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 15
+    # Needs "Allow GitHub Actions to create and approve pull requests" (Settings -> Actions -> General).
+    permissions:
+      contents: 'write'
+      pull-requests: 'write'
+    steps:
+      - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce' # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - uses: 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333' # v8.0.2
+        with:
+          name: 'weekly-data'
+          path: '${{ runner.temp }}/new'
+
+      # pipeline/validate.mjs comes from this checkout of main, not from the reading job.
+      - name: 'Check the data'
+        run: 'node pipeline/validate.mjs --dir "$RUNNER_TEMP/new" --previous .'
+
+      - name: 'Propose it in the "Weekly drug prices" pull request'
+        env:
+          GH_TOKEN: '${{ github.token }}'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git switch -c weekly-data
+          rm -rf site/data data/derived
+          cp -R "$RUNNER_TEMP/new/site/data" site/data
+          cp -R "$RUNNER_TEMP/new/data/derived" data/derived
+          git add -A site/data data/derived
+          if git diff --cached --name-only | grep -vE '^(site/data/(index|meta)\.json|site/data/p/[0-9]+\.json|site/data/plans/[A-Z]{2}\.json|data/derived/partd\.json)$'; then echo "::error::Unexpected files staged"; exit 1; fi
+          if git diff --cached --quiet; then echo "Nothing changed this week."; exit 0; fi
+          WEEK=$(node -e "console.log(require('./site/data/meta.json').sources.nadac.asOf)")
+          git commit -q -m "Weekly drug prices: NADAC week of $WEEK"
+          # One rolling pull request: each week replaces the branch, so unmerged weeks don't pile up.
+          gh auth setup-git
+          git push --force origin weekly-data
+          N=$(gh pr list --head weekly-data --state open --json number --jq '.[0].number')
+          BODY="NADAC week of $WEEK. Built by the Update drug prices workflow and checked by pipeline/validate.mjs. Merge to publish."
+          if [ -z "$N" ]; then
+            gh pr create --head weekly-data --base main --title "Weekly drug prices: $WEEK" --body "$BODY"
+          else
+            gh pr edit "$N" --title "Weekly drug prices: $WEEK" --body "$BODY"
+          fi

@@ -30,17 +30,13 @@ export const ALIASES = {
   hctz: 'hydrochlorothiazide',
   asa: 'aspirin',
   apap: 'acetaminophen',
-  tylenol: 'acetaminophen',
   ntg: 'nitroglycerin',
   levo: 'levothyroxine',
   mtx: 'methotrexate',
   smx: 'sulfamethoxazole',
   tmp: 'trimethoprim',
-  bactrim: 'sulfamethoxazole trimethoprim',
   pcn: 'penicillin',
   amox: 'amoxicillin',
-  augmentin: 'amoxicillin clavulanate',
-  ozempic: 'semaglutide',
   er: 'extended release',
   xr: 'extended release',
   xl: 'extended release',
@@ -169,6 +165,11 @@ export function search(products, query, limit = 50) {
     }
     if ((p.ingredients || []).length === 1) score += 1;
     if (p.price) score += 1; // has a NADAC price
+    // Plain forms first: immediate-release tablets and capsules, unless the search asks for something else.
+    const lname = (p.name || '').toLowerCase();
+    if (/\boral\b/.test(lname)) score += 1;
+    if (!words.includes('extended') && !/extended release|\d+ hr |modified|osmotic|pack|kit/.test(lname)) score += 1;
+    if (/oral (tablet|capsule)$/.test(lname)) score += 0.5;
     results.push({ product: p, score });
   }
   results.sort((a, b) => b.score - a.score || strengthOf(a.product) - strengthOf(b.product) || a.product.name.localeCompare(b.product.name));
@@ -184,15 +185,18 @@ function toTermList(p) {
 
 /** The first number in a product's name (its strength), for sorting 5 mg before 10 mg. */
 export function strengthOf(p) {
-  const m = /(\d+(?:\.\d+)?)/.exec(p.name || '');
+  const m = /(\d+(?:\.\d+)?) ?(mg|mcg|units|meq|g\b|%)/i.exec(p.name || '') || /(\d+(?:\.\d+)?)/.exec(p.name || '');
   return m ? parseFloat(m[1]) : Infinity;
 }
 
 /** "atorvastatin 10 MG Oral Tablet" -> "Atorvastatin 10 mg oral tablet" (RxNorm names, made readable). */
 export function prettyName(rxName) {
   const units = { MG: 'mg', ML: 'mL', MCG: 'mcg', UNT: 'units', ACTUAT: 'actuation', HR: 'hr', MEQ: 'mEq', MMOL: 'mmol', GM: 'g', 'MG/ML': 'mg/mL', 'MG/MG': 'mg/mg', 'MG/HR': 'mg/hr', 'UNT/ML': 'units/mL', 'MG/ACTUAT': 'mg/actuation', 'MCG/ACTUAT': 'mcg/actuation', 'MCG/ML': 'mcg/mL', 'MCG/HR': 'mcg/hr', 'MEQ/ML': 'mEq/mL', 'UNT/MG': 'units/mg', 'MG/24HR': 'mg/24 hr', 'MCG/24HR': 'mcg/24 hr' };
-  const words = String(rxName || '').split(' ').map((w) => {
+  // Some RxNorm names start with the approval number that tells otherwise identical inhalers apart ("NDA020503 200 ACTUAT ...").
+  const words = String(rxName || '').replace(/^(NDA|ANDA|BLA)\d+ /, '').split(' ').map((w) => {
     if (units[w]) return units[w];
+    const bare = w.replace(/[,;)]+$/, '');
+    if (bare !== w && units[bare]) return units[bare] + w.slice(bare.length);
     if (/^[A-Z][a-z]/.test(w)) return w.toLowerCase(); // Oral, Tablet, Extended, Release
     return w;
   });

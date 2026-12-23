@@ -235,7 +235,7 @@ function renderVerdict() {
   const caveats = h('ul', { class: 'small caveats' },
     h('li', {}, 'Ask the pharmacist: “What is your cash price for this?” Pharmacists are allowed to tell you when cash is cheaper (federal laws since 2018 ban the contract “gag clauses” that stopped them).'),
     h('li', {}, 'A cash purchase usually doesn’t count toward your insurance deductible or out-of-pocket maximum. If you’re close to reaching yours, the copay can be the better deal over the year.'),
-    h('li', {}, 'On Medicare: drugs bought outside your plan don’t count toward the yearly out-of-pocket cap ($2,100 in 2026, $2,400 in 2027).'),
+    h('li', {}, 'On Medicare: drugs bought outside your plan usually don’t count toward the yearly out-of-pocket cap ($2,100 in 2026, $2,400 in 2027) unless the purchase is submitted to the plan. Ask your plan before you rely on it.'),
     h('li', {}, 'Free discount cards (from the pharmacy or websites) set their own cash prices, which can be lower than the pharmacy’s regular cash price.'));
   let msg;
   if (r.verdict === 'cash-cheaper') msg = h('p', { class: 'verdict good' }, h('strong', {}, `Paying cash could save about ${money(r.savings)}.`), ` Your copay of ${money(state.copay)} is more than ${r.cheapest.label} (${money(r.cheapest.price)}).`);
@@ -318,7 +318,7 @@ async function renderPlan() {
     if (first != null) {
       const opts = cashOptions(d, state.qty);
       const r = compareCopay(first, opts);
-      if (r.verdict === 'cash-cheaper') lines.push(h('p', { class: 'verdict good' }, `Cash could be about ${money(r.savings)} cheaper than this plan’s ${money(first)} — but it wouldn’t count toward your yearly out-of-pocket cap.`));
+      if (r.verdict === 'cash-cheaper') lines.push(h('p', { class: 'verdict good' }, `Cash could be about ${money(r.savings)} cheaper than this plan’s ${money(first)} — but a cash purchase usually wouldn’t count toward your yearly out-of-pocket cap.`));
     }
   } else lines.push(h('p', { class: 'small' }, `No cost-sharing row for tier ${tier} and a ${days}-day supply in the public file.`));
   lines.push(h('p', { class: 'small' }, 'Cost sharing in the initial coverage phase, from the plan’s filing. Extra Help (the Low-Income Subsidy) lowers these amounts. Confirm with the plan or Medicare’s Plan Finder.'));

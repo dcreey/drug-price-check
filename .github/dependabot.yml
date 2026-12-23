@@ -1,0 +1,14 @@
+# Dependabot opens one grouped pull request a week when a pinned action has a new version (or a security fix).
+# Actions stay pinned by commit SHA; Dependabot updates the SHA and the version comment.
+# The project has no npm or Python dependencies (Node's standard library only), so there is nothing else to watch.
+version: 2
+updates:
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
