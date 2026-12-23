@@ -4,7 +4,7 @@
 // personal: they stay in variables on this page only, never in the address or in storage, and are sent nowhere.
 import {
   ASSUMPTIONS, money, defaultQuantity, unitLabel, acquisitionCost, fairCashPrice, costPlusEstimate,
-  medicarePlanCost, compareCopay, memberCost, readDrugParams, drugQuery, costPlusLink, SUPPLIES,
+  medicarePlanCost, compareCopay, memberCost, readDrugParams, drugQuery, costPlusLink, costPlusTerm, headlineKind, SUPPLIES,
 } from './core.mjs';
 import { $, h, loadCatalog, loadMeta, loadProduct, loadPlans, fmtDate, renderSources, aiRow } from './ui.mjs';
 import { drugText } from './share.mjs';
@@ -153,13 +153,21 @@ function prices() {
     const total = medicarePlanCost(med, qty);
     out.lines.push({ key: 'medicare', name: 'Medicare plans pay', amount: total != null ? money(total) : per(med), how: `typical plan ${per(med)} (most ${money(p10, true)}–${money(p90, true)}; ${n.toLocaleString()} plans)${qty ? ` × ${qtyText} + about ${money(A.partDDispensingFee)} fee` : ''}`, source: `Medicare Part D plan files, ${state.meta.sources.partd ? state.meta.sources.partd.period : ''}`, value: total });
   }
+  // Brand rows, cheapest first: the cheapest on the page, the others in the details and the copied text.
+  out.more = [];
   if (d.brandNadac) {
-    for (const b of d.brandNadac.slice(0, 3)) {
+    d.brandNadac.forEach((b, i) => {
       const tot = acquisitionCost(b.perUnit, qty);
-      out.lines.push({ key: 'brand', name: `${b.name} (brand, before rebates)`, amount: tot != null ? money(tot) : per(b.perUnit), how: `${per(b.perUnit)}${qtyText ? ` × ${qtyText}` : ''}`, source: `NADAC, week of ${nadacDate}`, value: tot });
-    }
+      (i ? out.more : out.lines).push({ key: 'brand', name: `${b.name} (brand, before rebates)`, amount: tot != null ? money(tot) : per(b.perUnit), how: `${per(b.perUnit)}${qtyText ? ` × ${qtyText}` : ''}`, source: `NADAC, week of ${nadacDate}`, value: tot });
+    });
   }
-  if (!out.headline && out.lines.length) out.headline = out.lines.shift();
+  // The same lead price as the search result (headlineKind): generic, else brand, else Medicare.
+  if (!out.headline) {
+    const want = headlineKind(d) === 'brand' ? 'brand' : 'medicare';
+    const i = out.lines.findIndex((l) => l.key === want);
+    if (i >= 0) out.headline = out.lines.splice(i, 1)[0];
+    else if (out.lines.length) out.headline = out.lines.shift();
+  }
   return out;
 }
 
@@ -169,8 +177,8 @@ function renderPrices() {
   const d = state.d;
   const pr = prices();
   const kids = [];
-  if (!d.nadac && d.brandNadac) kids.push(h('p', { class: 'warn slim' }, 'No generic price: brand prices are before confidential rebates, so the real net price is hidden. Ask whether a generic exists.'));
-  else if (!d.nadac && !d.brandNadac) kids.push(h('p', { class: 'warn slim' }, 'Medicaid’s survey has no price for this (often a brand or specialty drug): only what Medicare plans pay is shown.'));
+  if (!d.nadac && d.brandNadac) kids.push(h('p', { class: 'warn slim' }, 'No generic price. Brand prices are before confidential rebates; ask whether a generic exists.'));
+  else if (!d.nadac && !d.brandNadac) kids.push(h('p', { class: 'warn slim' }, 'No pharmacy survey price (often a brand or specialty drug): Medicare plan prices only.'));
   if (pr.headline) {
     const hl = pr.headline;
     kids.push(h('div', { class: 'headline' },
@@ -179,10 +187,10 @@ function renderPrices() {
   } else kids.push(h('p', { class: 'note' }, 'No public price for this product yet.'));
   if (!state.qty && (d.nadac || d.brandNadac || pr.lines.length)) kids.push(h('p', { class: 'note slim' }, d.unit && d.unit !== 'EA' ? `Priced per ${label(1)}: enter the total on your label${d.unit === 'ML' ? ' (a 5 mL × 100 bottle is 500 mL)' : ' (an inhaler or tube lists its grams)'}.` : `Enter how many ${label(2)} to see prices for your fill.`));
   if (pr.lines.length) {
-    const cpl = costPlusLink(state.group.name);
+    const cpl = costPlusLink(costPlusTerm(state.group));
     kids.push(h('ul', { class: 'lines' }, pr.lines.map((l) => h('li', {},
       h('span', { class: 'l-name' }, l.name), h('span', { class: 'l-amt' }, l.amount),
-      l.key === 'costplus' ? h('a', { class: 'l-link', href: cpl.href, target: '_blank', rel: 'noopener noreferrer', title: cpl.text }, 'Cost Plus ↗') : null))));
+      l.key === 'costplus' ? h('a', { class: 'l-link', href: cpl.href, target: '_blank', rel: 'noopener noreferrer', title: cpl.text }, `Cost Plus: search “${cpl.term}” ↗`) : null))));
   }
   box.replaceChildren(...kids);
   renderExplain(pr);
@@ -217,13 +225,13 @@ function renderVerdict() {
   if (!v) return;
   const r = verdict();
   if (!r) { v.replaceChildren(); return; }
-  v.replaceChildren(h('p', { class: 'verdict ' + r.cls }, r.strong ? h('strong', {}, r.strong) : null, r.text),
+  v.replaceChildren(...[h('p', { class: 'verdict ' + r.cls }, r.strong ? h('strong', {}, r.strong) : null, r.text),
     r.strong ? h('details', { class: 'mini' }, h('summary', {}, 'Before you pay cash'), h('ul', { class: 'small caveats' },
       h('li', {}, 'Ask: “What is your cash price for this?” Pharmacists may tell you when cash is cheaper (federal “gag clause” bans since 2018).'),
       h('li', {}, 'A cash purchase usually doesn’t count toward your deductible or out-of-pocket maximum.'),
       h('li', {}, 'On Medicare, drugs bought outside your plan usually don’t count toward the yearly cap ($2,100 in 2026, $2,400 in 2027).'),
       h('li', {}, 'Free discount cards set their own cash prices, often lower for cheap generics.'),
-      h('li', {}, 'This compares prices only. Don’t stop or change a medicine without talking to your pharmacist or doctor.'))) : null);
+      h('li', {}, 'This compares prices only. Don’t stop or change a medicine without talking to your pharmacist or doctor.'))) : null].filter(Boolean));
 }
 
 // ---------------------------------------------------------------------------------------------- Medicare plan
@@ -310,13 +318,13 @@ async function renderPlan() {
 function renderExplain(pr) {
   const d = state.d;
   const box = $('#explain');
-  const all = [pr.headline, ...pr.lines].filter(Boolean);
+  const all = [pr.headline, ...pr.lines, ...pr.more].filter(Boolean);
   box.replaceChildren(h('details', { class: 'explain' },
     h('summary', {}, 'How these prices are worked out'),
     h('ul', { class: 'small' },
       all.map((p) => h('li', {}, h('strong', {}, `${p.name}: `), `${p.how}. ${p.source}.`)),
       h('li', {}, 'NADAC is Medicaid’s weekly survey of the invoice prices retail pharmacies pay; it leaves out off-invoice discounts. Many pharmacies charge more as their “usual” cash price; discount cards and $4 lists can be lower.'),
-      h('li', {}, `Cost Plus-style: an estimate with their published formula (their own cost, often lower, isn’t public). They may not carry this drug. Their search has no address of its own, so the link opens it and you type the drug’s name.`),
+      h('li', {}, `Cost Plus-style: an estimate with their published formula (their own cost, often lower, isn’t public). They may not carry this drug. Their search has no address of its own, so the link opens it and you type “${costPlusTerm(state.group)}”.`),
       h('li', {}, 'Medicare plans: the middle of what each plan says it pays in-area retail pharmacies, before manufacturer rebates. Not what a member pays.'),
       d.brandNadac ? h('li', {}, 'Brand-name prices are before the confidential rebates drug makers pay insurers and benefit managers; the real net price is lower and isn’t public, and your copay may be based on the higher price.') : null,
       d.selected ? h('li', {}, 'Medicare negotiated this drug’s price under the Drug Price Negotiation Program; plan prices may change.') : null,
@@ -328,7 +336,7 @@ function renderExplain(pr) {
 // ---------------------------------------------------------------------------------------------- Copy for AI
 function aiBuild(includeMine) {
   const pr = prices();
-  const all = [pr.headline, ...pr.lines].filter(Boolean);
+  const all = [pr.headline, ...pr.lines, ...pr.more].filter(Boolean);
   const qtyText = state.qty ? `${+state.qty.toFixed(2)} ${label(state.qty)}` : 'quantity not entered';
   const mine = [];
   if (includeMine) {
@@ -338,7 +346,7 @@ function aiBuild(includeMine) {
     }
     if (state.planResult) mine.push(`My Medicare plan: ${state.planResult}`);
   }
-  const cpl = costPlusLink(state.group.name);
+  const cpl = costPlusLink(costPlusTerm(state.group));
   const caveats = [
     'Estimates from public data, not a quote: pharmacies set their own cash prices, and discount cards can be lower for cheap generics.',
     'Brand-name prices are before the confidential rebates drug makers pay insurers, so the real net price is hidden.',

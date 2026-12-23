@@ -89,11 +89,11 @@ export function aiRow({ build, mineLabel = null }) {
   const button = h('button', { type: 'button', class: 'ai-copy', onclick: async () => flash(await copy(current.text)) }, 'Copy for AI');
   const links = h('span', { class: 'ai-links' });
   const el = h('div', { class: 'ai' },
-    h('div', { class: 'ai-bar' }, button, h('span', { class: 'ai-ask' }, 'Ask ', links), status),
+    h('div', { class: 'ai-bar' }, button, h('span', { class: 'ai-ask' }, 'Ask ', links), h('span', { class: 'ai-note' }, 'Opens the AI’s own site, where its terms apply.'), status),
     h('details', { class: 'ai-more' },
       h('summary', {}, 'See what’s copied'),
       mine ? h('p', { class: 'small' }, h('label', { class: 'inline', for: 'ai-mine' }, mine, ` ${mineLabel}`)) : null,
-      h('p', { class: 'small' }, 'The Ask links open the AI’s own site, where its terms apply. This site sends nothing anywhere.'),
+      h('p', { class: 'small' }, 'This site sends nothing anywhere: you copy the text, or an Ask link opens the AI with it.'),
       pre));
   function refresh() {
     current = build(mine ? mine.checked : false);

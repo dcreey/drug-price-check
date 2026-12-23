@@ -2,7 +2,7 @@
 // the Cost Plus link and the "Copy for AI" text (site/js/core.mjs and site/js/share.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseIndex, searchDrugs, fillEstimate, readDrugParams, drugQuery, costPlusLink, money } from '../site/js/core.mjs';
+import { parseIndex, searchDrugs, fillEstimate, readDrugParams, drugQuery, costPlusLink, costPlusTerm, headlineKind, money } from '../site/js/core.mjs';
 import { aiLinks, searchText, drugText, table, MAX_LINK, MAX_TEXT, PASTE_PROMPT, AI_CHATS } from '../site/js/share.mjs';
 
 // index.json v2 rows: [id, name, ingredients, brands, extra, flags, drug, strength, unit, per-unit price]
@@ -64,10 +64,25 @@ test('drug page address round-trips, with no copay or plan in it', () => {
 });
 
 test('Cost Plus link opens their medication search, with nothing in the address', () => {
-  for (const name of ['Atorvastatin oral tablet', 'Metformin hydrochloride extended release oral tablet (24 hr)', 'Amlodipine / atorvastatin oral tablet']) {
-    const l = costPlusLink(name);
+  const term = (name, ingredients) => costPlusTerm({ name, products: [{ ingredients }] });
+  assert.equal(term('Atorvastatin oral tablet', ['atorvastatin']), 'atorvastatin');
+  assert.equal(term('Metformin hydrochloride extended release oral tablet (24 hr)', ['metformin']), 'metformin ER');
+  assert.equal(term('Amlodipine / atorvastatin oral tablet', ['amlodipine', 'atorvastatin']), 'amlodipine atorvastatin');
+  for (const t of ['atorvastatin', 'metformin ER', 'amlodipine atorvastatin']) {
+    const l = costPlusLink(t);
     assert.equal(l.href, 'https://www.costplusdrugs.com/medications/');
-    assert.equal(l.text, `Search Cost Plus Drugs for ${name}`);
+    assert.equal(l.text, `Search Cost Plus Drugs for “${t}”`);
+  }
+});
+
+test('the drug page leads with the same kind of price as the search result', () => {
+  assert.equal(headlineKind({ nadac: {}, brandNadac: [{}] }), 'generic');
+  assert.equal(headlineKind({ brandNadac: [{}], partd: {} }), 'brand');
+  assert.equal(headlineKind({ partd: {} }), 'medicare');
+  for (const id of ['617310', '9', '308191']) {
+    const p = catalog.byId.get(id);
+    const d = p.flags & 1 ? { nadac: {} } : p.flags & 2 ? { brandNadac: [{}] } : { partd: {} };
+    assert.equal(fillEstimate(p).kind, headlineKind(d));
   }
 });
 

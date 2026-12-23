@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { search, searchDrugs, parseIndex, fillEstimate, shardOf } from '../site/js/core.mjs';
+import { search, searchDrugs, parseIndex, fillEstimate, headlineKind, shardOf } from '../site/js/core.mjs';
 import { parseCsvLine, isoDate } from '../pipeline/lib/io.mjs';
 
 const DATA = new URL('../site/data/', import.meta.url).pathname;
@@ -80,18 +80,23 @@ for (const [query, words, [lo, hi]] of COMMON) {
 }
 
 // Drugs whose usual strength isn't in doubt: the strength each drug page opens with. The sources here have no
-// dispensing counts, so this checks the rule in pipeline/lib/group.mjs (pickDefault) against common sense.
+// dispensing counts, so this checks the rule in pipeline/lib/group.mjs (pickDefault) against common sense. The
+// rule depends on this week's package-code counts, so each drug accepts any of its usual strengths and a weekly
+// update doesn't fail when a count moves; the strengths picked today are printed.
 const DEFAULTS = [
-  ['atorvastatin-oral-tablet', '20 mg'], ['metformin-hydrochloride-oral-tablet', '500 mg'], ['lisinopril-oral-tablet', '20 mg'],
-  ['amlodipine-oral-tablet', '5 mg'], ['sertraline-oral-tablet', '50 mg'], ['metoprolol-tartrate-oral-tablet', '25 mg'],
-  ['losartan-potassium-oral-tablet', '50 mg'], ['omeprazole-delayed-release-oral-capsule', '20 mg'],
-  ['hydrochlorothiazide-oral-tablet', '25 mg'], ['escitalopram-oral-tablet', '10 mg'], ['simvastatin-oral-tablet', '20 mg'],
+  ['atorvastatin-oral-tablet', ['10 mg', '20 mg', '40 mg']], ['metformin-hydrochloride-oral-tablet', ['500 mg', '850 mg', '1000 mg']],
+  ['lisinopril-oral-tablet', ['10 mg', '20 mg', '40 mg']], ['amlodipine-oral-tablet', ['5 mg', '10 mg']],
+  ['sertraline-oral-tablet', ['50 mg', '100 mg']], ['metoprolol-tartrate-oral-tablet', ['25 mg', '50 mg']],
+  ['losartan-potassium-oral-tablet', ['25 mg', '50 mg', '100 mg']], ['omeprazole-delayed-release-oral-capsule', ['20 mg', '40 mg']],
+  ['hydrochlorothiazide-oral-tablet', ['12.5 mg', '25 mg']], ['escitalopram-oral-tablet', ['10 mg', '20 mg']],
+  ['simvastatin-oral-tablet', ['10 mg', '20 mg', '40 mg']],
 ];
-for (const [slug, strength] of DEFAULTS) {
-  test(`${slug} opens at ${strength}`, { skip: !have && 'no data' }, () => {
+for (const [slug, usual] of DEFAULTS) {
+  test(`${slug} opens at a usual strength`, { skip: !have && 'no data' }, (t) => {
     const g = catalog.bySlug.get(slug);
     assert.ok(g, `no drug ${slug}`);
-    assert.equal(g.default.strength, strength);
+    t.diagnostic(`opens at ${g.default.strength}`);
+    assert.ok(usual.includes(g.default.strength), `opens at ${g.default.strength}`);
   });
 }
 
@@ -138,7 +143,13 @@ test('every index row has its details, and its search price matches them', { ski
   for (const p of products) {
     const d = detail(p.id);
     assert.ok(d, `missing details for ${p.id} ${p.name}`);
-    if (d.nadac) assert.equal(p.perUnit, d.nadac.perUnit, p.name);
+    // The search result's price is the one the drug page leads with.
+    const kind = headlineKind(d);
+    const e = fillEstimate(p);
+    if (e) assert.equal(e.kind, kind, p.name);
+    if (kind === 'generic') assert.equal(p.perUnit, d.nadac.perUnit, p.name);
+    else if (kind === 'brand') assert.equal(p.perUnit, d.brandNadac[0].perUnit, p.name);
+    else if (p.perUnit != null) assert.equal(p.perUnit, (d.partd.g || d.partd.b)['30'][1], p.name);
   }
 });
 

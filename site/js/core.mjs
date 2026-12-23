@@ -416,8 +416,20 @@ export function drugQuery({ drug, strength, days = 30, qty = null, defaultQty = 
  * Where to check Cost Plus Drugs' real price. Their medication search has no address of its own (it opens over
  * the page and the address doesn't change, and ?search= is ignored), their per-drug page addresses don't follow
  * one pattern, and their terms forbid reading their site with software, so the link opens their medication
- * search page and the text names the drug to search for. Only the drug's name is shown; nothing goes in the link.
+ * search page and its text says what to type (costPlusTerm). Nothing goes in the link.
  */
-export function costPlusLink(drugName) {
-  return { href: 'https://www.costplusdrugs.com/medications/', text: `Search Cost Plus Drugs for ${drugName}` };
+export function costPlusLink(term) {
+  return { href: 'https://www.costplusdrugs.com/medications/', term, text: `Search Cost Plus Drugs for “${term}”` };
+}
+
+/** What to type in Cost Plus Drugs' search for a drug: its ingredients, plus "ER" for extended release. */
+export function costPlusTerm(group) {
+  const p = group.default || group.products[0];
+  const ing = p.ingredients && p.ingredients.length ? p.ingredients.join(' ') : group.name;
+  return ing + (/extended release/i.test(group.name) ? ' ER' : '');
+}
+
+/** Which price leads a drug's page and its search result: generic NADAC, else brand NADAC, else Medicare. */
+export function headlineKind(d) {
+  return d.nadac ? 'generic' : d.brandNadac ? 'brand' : 'medicare';
 }

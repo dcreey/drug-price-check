@@ -17,7 +17,7 @@ You can search 5,669 drug products by everyday name: "lipitor 20", "hctz 25", "m
 - a Cost Plus-style estimate
 - the spread of what Medicare plans pay
 
-You can type a copay to compare against these. People on Medicare can pick their state and plan to see the drug's tier, restrictions and copay. All 58 tests pass. The site was checked in a browser on desktop and phone sizes; screenshots are in `docs/screenshots/`.
+You can type a copay to compare against these. People on Medicare can pick their state and plan to see the drug's tier, restrictions and copay. All 58 tests passed at the time (86 after the December 23 update). The site was checked in a browser on desktop and phone sizes; screenshots are in `docs/screenshots/`.
 
 ## December 23 update: drugs, drug pages, the address bar, Copy for AI
 
@@ -27,7 +27,7 @@ You can type a copay to compare against these. People on Medicare can pick their
 - **Cost Plus link** opens their medication search page: they have no search address, irregular per-drug addresses, and terms that forbid reading their site by software (DECISIONS 22).
 - **Copy for AI** on search results and drug pages, with Ask Claude / ChatGPT / Grok / Perplexity links (DECISIONS 24). `docs/screenshots/6-copy-for-ai.jpg`.
 - **`robots.txt`, `llms.txt` and `sitemap.xml`** added (the sitemap is rebuilt with the data and lists every drug page); the weekly workflow now carries `site/sitemap.xml` and `validate.mjs` checks it.
-- Tests: 85 (`node --test`), up from 58: grouping, default strengths for 11 common drugs, one result per drug, result prices, the address round trip, the Cost Plus link, and the Copy for AI text and links.
+- Tests: 86 (`node --test`), up from 58: grouping, default strengths for 11 common drugs, one result per drug, result prices, the address round trip, the Cost Plus link, and the Copy for AI text and links.
 - Checked in a browser (local server): search, result prices, opening a drug, changing strength, supply and quantity, reload, Back/Forward, a pasted address, an unknown drug, an old `#/drug/` link, Copy for AI (clipboard and Ask links, with and without "Include my copay"), at both screen sizes, with no console errors from the site.
 - Not checked: Cloudflare serving `/drug/?...` (it should serve `drug/index.html` with no redirect, as `http.server` does), and that the Ask links still fill in the prompt on each AI's site.
 
@@ -61,7 +61,7 @@ More detail is in RESEARCH.md.
   - Raw downloads (about 3 GB) are gitignored.
 - **Website.** Plain HTML, CSS and JS with a strict CSP (`default-src 'none'`, `script-src 'self'`) and no outside scripts. It has search, price cards with a source and date on each price, brand rows labelled "before rebates", the copay verdict with caveats, the Medicare plan lookup, and an explanation of every number.
 - **Privacy.** The copay and Medicare plan are never in the URL, never stored, never sent. The address holds the search, drug, strength, supply and quantity.
-- **Tests (`node --test`, 58).**
+- **Tests (`node --test`, 58 at the time; 86 now).**
   - Matching: brands, strengths, prefixes, ER vs IR, salts, mcg/mg/%/mg-per-mL conversion, junk input.
   - Price math: acquisition, cost-based cash, Cost Plus, Medicare, copay verdict margins, coinsurance with min and max, formatting.
   - Real-data checks: 28 everyday searches must find a priced generic with a NADAC within about 10× of today's price either way (catches unit and parsing errors, not shortage spikes); Medicare tiers line up with formularies; every index row has its details.

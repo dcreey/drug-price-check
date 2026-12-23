@@ -65,6 +65,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--link); }
 .ai-copy, .ai button { font: inherit; font-size: .85rem; padding: .25rem .6rem; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); cursor: pointer; }
 .ai-copy:hover, .ai-copy:focus { background: var(--accent-bg); }
 .ai-status { color: var(--accent); font-weight: 600; }
+.ai-note { color: var(--muted); font-size: .78rem; }
 .ai details { margin-top: .3rem; border-top: 0; padding-top: 0; }
 .ai summary { font-weight: 400; font-size: .85rem; }
 .ai-text { white-space: pre-wrap; font-size: .75rem; background: #f1f3f4; padding: .5rem; border-radius: 6px; max-height: 14rem; overflow: auto; }
