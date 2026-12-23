@@ -35,3 +35,11 @@ jobs:
         run: 'node --test'
       - name: 'Committed data passes the data check'
         run: 'node pipeline/validate.mjs'
+
+  phone:
+    permissions:
+      contents: 'read'
+    uses: 'dcreey/useful-ai-lab/.github/workflows/lab-site-checks.yml@7d1fd44073e969cd131110309c99fb083c4270c6' # v1.1.0
+    with:
+      folder: 'site'
+      pages: '/ /drug/ /drug/?drug=1-0-1-ml-diazepam-100-mg-ml-nasal-spray-pack-2272621'
