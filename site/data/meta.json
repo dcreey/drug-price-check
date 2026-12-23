@@ -1,0 +1,105 @@
+{
+ "built": "2026-12-23",
+ "shards": 64,
+ "sources": {
+  "nadac": {
+   "name": "NADAC (National Average Drug Acquisition Cost)",
+   "publisher": "Centers for Medicare & Medicaid Services (data.medicaid.gov)",
+   "asOf": "2026-12-23",
+   "url": "https://download.medicaid.gov/data/nadac-national-average-drug-acquisition-cost-12-23-2026.csv",
+   "ndcs": 30245
+  },
+  "rxnorm": {
+   "name": "RxNorm, Current Prescribable Content",
+   "publisher": "U.S. National Library of Medicine",
+   "release": "https://download.nlm.nih.gov/rxnorm/RxNorm_full_prescribe_12072026.zip"
+  },
+  "partd": {
+   "name": "Medicare Part D Prescription Drug Plan Formulary, Pharmacy Network, and Pricing Information (quarterly)",
+   "publisher": "Centers for Medicare & Medicaid Services",
+   "url": "https://data.cms.gov/sites/default/files/2026-10/062e9434-ed9d-4e83-abbd-4d64eb375949/SPUF_2026_20261007.zip",
+   "period": "2026-07-01 to 2026-09-30",
+   "file": "SPUF_2026_20261007.zip",
+   "built": "2026-12-23",
+   "plans": 5994,
+   "states": [
+    "AK",
+    "AL",
+    "AR",
+    "AS",
+    "AZ",
+    "CA",
+    "CO",
+    "CT",
+    "DC",
+    "DE",
+    "FL",
+    "GA",
+    "GU",
+    "HI",
+    "IA",
+    "ID",
+    "IL",
+    "IN",
+    "KS",
+    "KY",
+    "LA",
+    "MA",
+    "MD",
+    "ME",
+    "MI",
+    "MN",
+    "MO",
+    "MP",
+    "MS",
+    "MT",
+    "NC",
+    "ND",
+    "NE",
+    "NH",
+    "NJ",
+    "NM",
+    "NV",
+    "NY",
+    "OH",
+    "OK",
+    "OR",
+    "PA",
+    "PR",
+    "RI",
+    "SC",
+    "SD",
+    "TN",
+    "TX",
+    "UT",
+    "VA",
+    "VI",
+    "VT",
+    "WA",
+    "WI",
+    "WV",
+    "WY"
+   ]
+  }
+ },
+ "formularies": 328,
+ "assumptions": {
+  "dispensingFee": 11,
+  "dispensingFeeRange": [
+   10,
+   13
+  ],
+  "partDDispensingFee": 0.3,
+  "costPlus": {
+   "markup": 0.15,
+   "pharmacyFee": 5,
+   "shipping": 5.25
+  }
+ },
+ "counts": {
+  "products": 5669,
+  "withNadac": 3125,
+  "withPartD": 4862,
+  "unmappedNdcs": 63
+ }
+}
