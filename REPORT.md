@@ -42,6 +42,7 @@ More detail is in RESEARCH.md.
 
 - **Pipeline.**
   - `fetch.mjs` finds the newest file for each source through official catalogs; discovery was tested live for all three.
+  - End to end in a fresh clone (as the weekly job would): `fetch.mjs` downloaded NADAC and RxNorm through its own code, and `build.mjs` and `validate.mjs` ran. The output was byte-for-byte identical to the committed `site/data`. Part D correctly reported "unchanged".
   - `partd.mjs` turns 38 million pricing rows into a 7.8 MB intermediate file in about 45 s, with a 1.3 GB peak.
   - `build.mjs` writes 10 MB of site data in about 5 s.
   - `validate.mjs` passes.
@@ -51,14 +52,14 @@ More detail is in RESEARCH.md.
 - **Tests (`node --test`, 58).**
   - Matching: brands, strengths, prefixes, ER vs IR, salts, mcg/mg/%/mg-per-mL conversion, junk input.
   - Price math: acquisition, cost-based cash, Cost Plus, Medicare, copay verdict margins, coinsurance with min and max, formatting.
-  - Real-data checks: 28 everyday searches must find a priced generic with a NADAC in a sane range; Medicare tiers line up with formularies; every index row has its details.
+  - Real-data checks: 28 everyday searches must find a priced generic with a NADAC within about 10× of today's price either way (catches unit and parsing errors, not shortage spikes); Medicare tiers line up with formularies; every index row has its details.
 - **Repo.**
   - README with the cost statement and project link, CLAUDE.md with the lab block, MIT LICENSE, `.gitignore` covering `.env`.
   - CI, Security (lab caller, copied from pe-tracker) and the weekly Update workflow, with every action pinned by SHA (copied from sibling repos). Dependabot for actions.
 
 ## What doesn't work, or isn't done
 
-- **The workflows have never run.** There is no GitHub repo yet, so they are untested. actionlint and zizmor weren't run locally (not installed). In particular, the update job assumes enough disk and RAM on a free runner for the 2.5 GB Part D quarter; that should be fine (about 14 GB disk, 16 GB RAM) but is unproven.
+- **The workflows have never run.** There is no GitHub repo yet, so they are untested. actionlint and zizmor weren't run locally (not installed). The lab's osv-scanner step accepts a repo with no lock files (exit 128), so having no dependencies shouldn't fail Security. In particular, the update job assumes enough disk and RAM on a free runner for the 2.5 GB Part D quarter; that should be fine (about 14 GB disk, 16 GB RAM) but is unproven.
 - **Discount-card prices** (GoodRx and others) aren't available as open data, so the site can only tell people to check one. For cheap generics, card and $4-list prices are often below the site's "cost-based cash price", and the page says so.
 - **Brand-name drugs.** The site shows only pre-rebate prices and says so. A good answer for brands isn't possible from public data.
 - **Commercial plan prices** aren't public until the Rx files arrive (by 2027-12-31). Until then the person types their copay.
