@@ -323,3 +323,101 @@ export function shardOf(id, shards = 64) {
   for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return h % shards;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Drugs (the strengths of one ingredient and form, grouped by pipeline/lib/group.mjs) and the address bar
+// ---------------------------------------------------------------------------------------------
+
+/** Read site/data/index.json (v2) into { products, groups }. Each group lists its products, lowest strength first. */
+export function parseIndex(index) {
+  const groups = (index.groups || []).map(([slug, name, defaultId], i) => ({ i, slug, name, defaultId, products: [] }));
+  const products = (index.products || []).map(([id, name, ing, brands, extra, flags, g, strength, unit, perUnit]) => ({
+    id, name, ingredients: ing ? ing.split(' / ') : [], brands: brands ? brands.split(' / ') : [], terms: extra, flags,
+    price: flags & 1, g, strength, unit, perUnit,
+  }));
+  for (const p of products) if (groups[p.g]) groups[p.g].products.push(p);
+  for (const g of groups) {
+    g.products.sort((a, b) => strengthOf(a) - strengthOf(b) || a.name.localeCompare(b.name, 'en', { numeric: true }));
+    g.brands = [...new Set(g.products.flatMap((p) => p.brands))].sort();
+    g.default = g.products.find((p) => p.id === g.defaultId) || g.products[0];
+  }
+  return { products, groups, bySlug: new Map(groups.map((g) => [g.slug, g])), byId: new Map(products.map((p) => [p.id, p])) };
+}
+
+/**
+ * Search, one result per drug. A strength in the search ("atorvastatin 20") picks that strength; otherwise the
+ * drug's default strength is shown. Returns [{ group, product }] best first.
+ */
+export function searchDrugs(catalog, query, limit = 40) {
+  const found = search(catalog.products, query, Infinity);
+  const hasNumber = queryTokens(query).some(Array.isArray);
+  const seen = new Map();
+  for (const { product } of found) {
+    const group = catalog.groups[product.g];
+    if (!group) continue;
+    if (!seen.has(group)) seen.set(group, { group, product, matched: new Set() });
+    seen.get(group).matched.add(product.id);
+  }
+  const out = [];
+  for (const r of seen.values()) {
+    if (!hasNumber && r.matched.has(r.group.default.id)) r.product = r.group.default;
+    out.push({ group: r.group, product: r.product });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * The price a search result shows: for a 30-day supply when the drug is a tablet or capsule (one a day), else per
+ * unit. Generic NADAC -> cost-based cash price; brand NADAC only -> what pharmacies pay for the brand; Medicare
+ * only -> what Medicare plans pay. Returns null when there is no public price.
+ */
+export function fillEstimate(product, days = 30) {
+  const per = product.perUnit;
+  if (per == null || !isFinite(per)) return null;
+  const kind = product.flags & 1 ? 'generic' : product.flags & 2 ? 'brand' : 'medicare';
+  const qty = defaultQuantity(product.unit, days, product.name);
+  const label = { generic: 'cost-based cash price', brand: 'brand, what pharmacies pay', medicare: 'what Medicare plans pay' }[kind];
+  let amount = null;
+  if (qty) amount = kind === 'generic' ? fairCashPrice(per, qty) : kind === 'brand' ? acquisitionCost(per, qty) : medicarePlanCost(per, qty);
+  return { kind, label, qty, amount, perUnit: per, unit: unitLabel(product.unit, product.name, 1), units: qty ? unitLabel(product.unit, product.name, qty) : null };
+}
+
+export const SUPPLIES = [30, 90];
+
+/** The drug page's selections from its query string. The copay is never here. */
+export function readDrugParams(search) {
+  const q = new URLSearchParams(search);
+  const days = parseInt(q.get('days'), 10);
+  const qty = parseFloat(q.get('qty'));
+  return {
+    drug: q.get('drug') || '',
+    strength: q.get('strength') || '',
+    days: SUPPLIES.includes(days) ? days : 30,
+    qty: qty > 0 && qty < 100000 ? qty : null,
+  };
+}
+
+/**
+ * The drug page's address for a set of selections: drug and strength always (the default strength can change
+ * when the data does, so a shared link names it); supply only if not 30 days; quantity only if typed and not the
+ * default for that supply. Never the copay or a Medicare plan.
+ */
+export function drugQuery({ drug, strength, days = 30, qty = null, defaultQty = null }) {
+  const q = new URLSearchParams();
+  q.set('drug', drug);
+  if (strength) q.set('strength', strength);
+  if (days && days !== 30) q.set('days', String(days));
+  if (qty != null && qty !== defaultQty) q.set('qty', String(+(+qty).toFixed(3)));
+  return '?' + q.toString();
+}
+
+/**
+ * Where to check Cost Plus Drugs' real price. Their medication search has no address of its own (it opens over
+ * the page and the address doesn't change, and ?search= is ignored), their per-drug page addresses don't follow
+ * one pattern, and their terms forbid reading their site with software, so the link opens their medication
+ * search page and the text names the drug to search for. Only the drug's name is shown; nothing goes in the link.
+ */
+export function costPlusLink(drugName) {
+  return { href: 'https://www.costplusdrugs.com/medications/', text: `Search Cost Plus Drugs for ${drugName}` };
+}

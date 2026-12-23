@@ -4,17 +4,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { search, shardOf } from '../site/js/core.mjs';
+import { search, searchDrugs, parseIndex, fillEstimate, shardOf } from '../site/js/core.mjs';
 import { parseCsvLine, isoDate } from '../pipeline/lib/io.mjs';
 
 const DATA = new URL('../site/data/', import.meta.url).pathname;
 const have = existsSync(DATA + 'index.json');
 const meta = have ? JSON.parse(readFileSync(DATA + 'meta.json', 'utf8')) : null;
-const products = have
-  ? JSON.parse(readFileSync(DATA + 'index.json', 'utf8')).products.map(([id, name, ing, brands, extra, flags]) => ({
-    id, name, ingredients: ing ? ing.split(' / ') : [], brands: brands ? brands.split(' / ') : [], terms: extra, flags, price: flags & 1,
-  }))
-  : [];
+const catalog = have ? parseIndex(JSON.parse(readFileSync(DATA + 'index.json', 'utf8'))) : { products: [], groups: [] };
+const products = catalog.products;
 const shards = new Map();
 function detail(id) {
   const s = shardOf(id, meta.shards);
@@ -73,8 +70,48 @@ for (const [query, words, [lo, hi]] of COMMON) {
     assert.ok(d && d.nadac, `"${top.name}" has no NADAC price`);
     assert.ok(d.nadac.perUnit >= lo && d.nadac.perUnit <= hi, `"${top.name}" NADAC ${d.nadac.perUnit} outside ${lo}-${hi}`);
     assert.equal(d.unit, 'EA');
+    // One result per drug: the top drug opens at the strength typed, with a 30-day price.
+    const drugs = searchDrugs(catalog, query, 40);
+    assert.equal(drugs[0].product.id, top.id, `drug search picked ${drugs[0].product.name}`);
+    assert.equal(new Set(drugs.map((x) => x.group.slug)).size, drugs.length, 'a drug appears twice');
+    const e = fillEstimate(drugs[0].product);
+    assert.ok(e && e.kind === 'generic' && e.qty === 30 && e.amount > 11, `bad result price for ${top.name}`);
   });
 }
+
+// Drugs whose usual strength isn't in doubt: the strength each drug page opens with. The sources here have no
+// dispensing counts, so this checks the rule in pipeline/lib/group.mjs (pickDefault) against common sense.
+const DEFAULTS = [
+  ['atorvastatin-oral-tablet', '20 mg'], ['metformin-hydrochloride-oral-tablet', '500 mg'], ['lisinopril-oral-tablet', '20 mg'],
+  ['amlodipine-oral-tablet', '5 mg'], ['sertraline-oral-tablet', '50 mg'], ['metoprolol-tartrate-oral-tablet', '25 mg'],
+  ['losartan-potassium-oral-tablet', '50 mg'], ['omeprazole-delayed-release-oral-capsule', '20 mg'],
+  ['hydrochlorothiazide-oral-tablet', '25 mg'], ['escitalopram-oral-tablet', '10 mg'], ['simvastatin-oral-tablet', '20 mg'],
+];
+for (const [slug, strength] of DEFAULTS) {
+  test(`${slug} opens at ${strength}`, { skip: !have && 'no data' }, () => {
+    const g = catalog.bySlug.get(slug);
+    assert.ok(g, `no drug ${slug}`);
+    assert.equal(g.default.strength, strength);
+  });
+}
+
+test('one drug per ingredient and form; ER, salts and combinations apart', { skip: !have && 'no data' }, () => {
+  const names = (slug) => catalog.bySlug.get(slug).products.map((p) => p.name);
+  assert.deepEqual(names('atorvastatin-oral-tablet'), ['Atorvastatin 10 mg oral tablet', 'Atorvastatin 20 mg oral tablet', 'Atorvastatin 40 mg oral tablet', 'Atorvastatin 80 mg oral tablet']);
+  for (const n of names('amlodipine-atorvastatin-oral-tablet')) assert.match(n, /^Amlodipine [\d.]+ mg \/ atorvastatin \d+ mg oral tablet$/);
+  assert.ok(catalog.bySlug.get('bupropion-hydrochloride-extended-release-oral-tablet-12-hr'));
+  assert.ok(catalog.bySlug.get('bupropion-hydrochloride-extended-release-oral-tablet-24-hr'));
+  assert.ok(catalog.bySlug.get('doxycycline-hyclate-oral-tablet') && catalog.bySlug.get('doxycycline-monohydrate-oral-tablet'));
+  assert.ok(catalog.bySlug.get('metoprolol-succinate-extended-release-oral-tablet-24-hr'));
+  for (const g of catalog.groups) {
+    const labels = g.products.map((p) => p.strength);
+    assert.equal(new Set(labels).size, labels.length, `two strengths of ${g.name} read the same`);
+    const form = (p) => / (oral tablet|oral capsule|extended release|delayed release)/.exec(p.name.toLowerCase())?.[1];
+    assert.equal(new Set(g.products.map(form)).size, 1, `${g.name} mixes forms`);
+  }
+  assert.equal(new Set(catalog.groups.map((g) => g.slug)).size, catalog.groups.length, 'two drugs share an address');
+  assert.ok(catalog.groups.length > 2000 && catalog.groups.length < products.length);
+});
 
 test('brand rows carry brand names and higher prices than the generic', { skip: !have && 'no data' }, () => {
   const d = detail(search(products, 'lipitor 10', 1)[0].product.id);
@@ -97,8 +134,12 @@ test('liquids are priced per mL', { skip: !have && 'no data' }, () => {
   assert.equal(d.unit, 'ML');
 });
 
-test('every index row has its details', { skip: !have && 'no data' }, () => {
-  for (const p of products) assert.ok(detail(p.id), `missing details for ${p.id} ${p.name}`);
+test('every index row has its details, and its search price matches them', { skip: !have && 'no data' }, () => {
+  for (const p of products) {
+    const d = detail(p.id);
+    assert.ok(d, `missing details for ${p.id} ${p.name}`);
+    if (d.nadac) assert.equal(p.perUnit, d.nadac.perUnit, p.name);
+  }
 });
 
 test('CSV lines with quotes and commas', () => {

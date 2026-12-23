@@ -1,6 +1,6 @@
 # Once a week: downloads the newest NADAC week (Medicaid's survey of what pharmacies pay, published on Wednesdays),
 # the newest RxNorm release, and, when Medicare has published a new quarter (about 2.5 GB, four times a year), the
-# Part D plan files; turns them into the small files in site/data; and proposes them as one pull request,
+# Part D plan files; turns them into the small files in site/data (and site/sitemap.xml); and proposes them as one pull request,
 # "Weekly drug prices". Nothing is published until a person merges it.
 #
 # Two jobs, so the code that downloads files never holds a key that can change the repository:
@@ -57,6 +57,7 @@ jobs:
         run: |
           mkdir -p out/site out/data
           cp -R site/data out/site/
+          cp site/sitemap.xml out/site/
           cp -R data/derived out/data/
           find out -type f | wc -l
 
@@ -102,8 +103,9 @@ jobs:
           rm -rf site/data data/derived
           cp -R "$RUNNER_TEMP/new/site/data" site/data
           cp -R "$RUNNER_TEMP/new/data/derived" data/derived
-          git add -A site/data data/derived
-          if git diff --cached --name-only | grep -vE '^(site/data/(index|meta)\.json|site/data/p/[0-9]+\.json|site/data/plans/[A-Z]{2}\.json|data/derived/partd\.json)$'; then echo "::error::Unexpected files staged"; exit 1; fi
+          cp "$RUNNER_TEMP/new/site/sitemap.xml" site/sitemap.xml
+          git add -A site/data site/sitemap.xml data/derived
+          if git diff --cached --name-only | grep -vE '^(site/sitemap\.xml|site/data/(index|meta)\.json|site/data/p/[0-9]+\.json|site/data/plans/[A-Z]{2}\.json|data/derived/partd\.json)$'; then echo "::error::Unexpected files staged"; exit 1; fi
           if git diff --cached --quiet; then echo "Nothing changed this week."; exit 0; fi
           WEEK=$(node -e "console.log(require('./site/data/meta.json').sources.nadac.asOf)")
           git commit -q -m "Weekly drug prices: NADAC week of $WEEK"

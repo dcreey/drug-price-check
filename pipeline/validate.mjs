@@ -31,15 +31,35 @@ if (!meta || !index) {
 if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.sources?.nadac?.asOf || '')) fail('meta.sources.nadac.asOf is not a date');
 if (meta.shards !== 64) fail('meta.shards should be 64');
 if (!Array.isArray(index.products)) fail('index.products is not an array');
+const SAFE_SLUG = /^[a-z0-9][a-z0-9-]{0,119}$/;
 const ids = new Set();
+const groups = Array.isArray(index.groups) ? index.groups : [];
+if (index.v !== 2 || !groups.length) fail('index.json should be v2 with a groups list');
 for (const row of index.products || []) {
-  if (!Array.isArray(row) || row.length !== 6) { fail(`bad index row ${JSON.stringify(row).slice(0, 80)}`); continue; }
-  const [id, name, ing, brands, extra, flags] = row;
+  if (!Array.isArray(row) || row.length !== 10) { fail(`bad index row ${JSON.stringify(row).slice(0, 80)}`); continue; }
+  const [id, name, ing, brands, extra, flags, g, strength, unit, perUnit] = row;
   if (!SAFE_ID.test(id)) fail(`bad id ${id}`);
-  for (const s of [name, ing, brands, extra]) if (typeof s !== 'string' || s.length > 2000 || /[<>]/.test(s)) fail(`bad text in ${id}`);
+  for (const s of [name, ing, brands, extra, strength]) if (typeof s !== 'string' || s.length > 2000 || /[<>]/.test(s)) fail(`bad text in ${id}`);
   if (!Number.isInteger(flags) || flags < 0 || flags > 15) fail(`bad flags in ${id}`);
+  if (!Number.isInteger(g) || g < 0 || g >= groups.length) fail(`bad drug for ${id}`);
+  if (!['', 'EA', 'ML', 'GM'].includes(unit)) fail(`bad unit ${unit} in ${id}`);
+  if (perUnit !== null && !(typeof perUnit === 'number' && perUnit >= 0 && perUnit < 100000)) fail(`bad price in ${id}`);
   ids.add(id);
 }
+// Drugs: safe, unique addresses; each opens at one of its own strengths; no two strengths read the same.
+const slugs = new Set();
+const members = groups.map(() => []);
+for (const row of index.products || []) if (Array.isArray(row) && members[row[6]]) members[row[6]].push(row);
+groups.forEach((row, i) => {
+  if (!Array.isArray(row) || row.length !== 3) { fail(`bad drug row ${JSON.stringify(row).slice(0, 80)}`); return; }
+  const [slug, name, def] = row;
+  if (!SAFE_SLUG.test(slug) || slugs.has(slug)) fail(`bad or repeated drug address ${slug}`);
+  slugs.add(slug);
+  if (typeof name !== 'string' || /[<>]/.test(name) || name.length > 2000) fail(`bad drug name ${slug}`);
+  if (!members[i].length) fail(`drug ${slug} has no strengths`);
+  if (!members[i].some((r) => r[0] === def)) fail(`drug ${slug} opens at ${def}, not one of its strengths`);
+  if (new Set(members[i].map((r) => r[7])).size !== members[i].length) fail(`two strengths of ${slug} read the same`);
+});
 
 // Files: only the expected names, and not too big.
 const pDir = join(DIR, 'site/data/p');
@@ -61,8 +81,18 @@ for (const f of pFiles) {
 const planDir = join(DIR, 'site/data/plans');
 if (existsSync(planDir)) for (const f of readdirSync(planDir)) if (!/^[A-Z]{2}\.json$/.test(f)) fail(`unexpected plan file ${f}`);
 
+// The sitemap: the search page and one address per drug on this site, nothing else.
+const smPath = join(DIR, 'site/sitemap.xml');
+if (!existsSync(smPath)) fail('missing site/sitemap.xml');
+else {
+  const locs = [...readFileSync(smPath, 'utf8').matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
+  if (locs.length !== groups.length + 1) fail(`sitemap lists ${locs.length} addresses, expected ${groups.length + 1}`);
+  for (const l of locs) if (!/^https:\/\/drug-prices\.usefulailab\.org\/(drug\/\?drug=[a-z0-9-]+)?$/.test(l)) { fail(`unexpected sitemap address ${l}`); break; }
+}
+
 // Counts and change limits against what's on main now.
 if (index.products.length < 3000) fail(`only ${index.products.length} products`);
+if (groups.length < 2000) fail(`only ${groups.length} drugs`);
 if (priced < 2500) fail(`only ${priced} products with a NADAC price`);
 const prevMeta = load(PREV, 'site/data/meta.json');
 if (prevMeta && PREV !== DIR) {
@@ -75,4 +105,4 @@ if (errors.length) {
   console.error(`Data check failed (${errors.length}):\n` + errors.slice(0, 50).join('\n'));
   process.exit(1);
 }
-console.log(`Data check passed: ${index.products.length} products, ${priced} with NADAC, week of ${meta.sources.nadac.asOf}.`);
+console.log(`Data check passed: ${index.products.length} products in ${groups.length} drugs, ${priced} with NADAC, week of ${meta.sources.nadac.asOf}.`);

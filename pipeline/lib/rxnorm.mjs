@@ -3,14 +3,15 @@
 //   - NDC -> RxCUI (RXNSAT, ATN=NDC, SAB=RXNORM): which drug product a package code is
 //   - the product's names (RXNCONSO): generic name, brand names, prescribable names, synonyms
 //   - how products relate (RXNREL): a brand product (SBD) is the trade name of a generic one (SCD);
-//     a generic product is made of components (SCDC) that have ingredients (IN); a brand has a brand name (BN)
+//     a generic product is made of components (SCDC) that have ingredients (IN); a brand has a brand name (BN);
+//     a product has a dose form (DF: "Oral Tablet", "Extended Release Oral Capsule"), used to group strengths
 // RXNREL rows read "RXCUI2 <RELA> RXCUI1": e.g. RXCUI1=617312 (SCD), RXCUI2=617314 (SBD), RELA=tradename_of
 // means "617314 is a tradename of 617312".
 import { fileLines } from './io.mjs';
 import { join } from 'node:path';
 
 const PRODUCT_TTYS = new Set(['SCD', 'SBD', 'GPCK', 'BPCK']);
-const NAME_TTYS = new Set(['SCD', 'SBD', 'GPCK', 'BPCK', 'IN', 'PIN', 'MIN', 'BN', 'PSN', 'SY', 'TMSY']);
+const NAME_TTYS = new Set(['SCD', 'SBD', 'GPCK', 'BPCK', 'IN', 'PIN', 'MIN', 'BN', 'DF', 'PSN', 'SY', 'TMSY']);
 
 export async function loadRxNorm(dir) {
   const tty = new Map(); // rxcui -> main TTY (SCD, SBD, IN, BN, ...)
@@ -51,6 +52,7 @@ export async function loadRxNorm(dir) {
   const ingredientsOf = new Map(); // SCDC -> [IN]
   const preciseOf = new Map(); // SCDC -> [PIN] (salt forms, e.g. atorvastatin calcium)
   const contains = new Map(); // GPCK/BPCK -> [SCD/SBD]
+  const doseForm = new Map(); // SCD/SBD -> DF name
   const add = (m, k, v) => { if (!m.has(k)) m.set(k, []); if (!m.get(k).includes(v)) m.get(k).push(v); };
   for await (const line of fileLines(join(dir, 'RXNREL.RRF'))) {
     const f = line.split('|');
@@ -71,6 +73,8 @@ export async function loadRxNorm(dir) {
       add(consistsOf, b, a);
     } else if (rela === 'contains') {
       add(contains, b, a);
+    } else if (rela === 'has_dose_form') {
+      if (tty.get(a) === 'DF') doseForm.set(b, name.get(a));
     }
   }
 
@@ -111,6 +115,7 @@ export async function loadRxNorm(dir) {
   return {
     tty, name, synonyms, ndc, tradenameOf, brandOf,
     productOfCui, ingredientNames, saltNames,
+    doseFormOf: (cui) => doseForm.get(cui) || null,
     brandNames: (cui) => (brandsOfProduct.get(cui) || []).slice().sort(),
     brandNameOf: (sbd) => name.get(brandOf.get(sbd)) || null,
   };

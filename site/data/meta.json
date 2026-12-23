@@ -98,6 +98,7 @@
  },
  "counts": {
   "products": 5669,
+  "drugs": 3042,
   "withNadac": 3125,
   "withPartD": 4862,
   "unmappedNdcs": 63

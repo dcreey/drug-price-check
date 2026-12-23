@@ -1,10 +1,13 @@
 // Weekly build: NADAC (Medicaid's weekly survey of what pharmacies pay) + RxNorm (names) + the last Part D
 // quarter (data/derived/partd.json, from pipeline/partd.mjs) -> the small static files the site reads, in
 // site/data/:
-//   index.json        every drug product: id, readable name, ingredients, brand names (for search)
+//   index.json        every drug product: id, readable name, ingredients, brand names (for search), its drug
+//                     (the strengths of one ingredient and form, pipeline/lib/group.mjs), strength label and the
+//                     per-unit price shown in search results; and every drug, with the strength it opens with
 //   p/<n>.json        price details, split into 64 files so a lookup loads ~1/64 of the data
 //   plans/<ST>.json   Medicare drug plans offered in each state, with cost sharing per tier
 //   meta.json         where each number came from and how old it is; the assumptions used
+// and site/sitemap.xml: the search page and every drug's page (no dates, so it only changes when the drugs do).
 //
 // Usage: node pipeline/build.mjs [--nadac data/raw/nadac.csv] [--rxnorm data/raw/rxnorm/rrf]
 //                                [--partd data/derived/partd.json] [--out site/data]
@@ -12,6 +15,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node
 import { join } from 'node:path';
 import { fileLines, parseCsvLine, isoDate } from './lib/io.mjs';
 import { loadRxNorm } from './lib/rxnorm.mjs';
+import { drugOf, uniqueLabels, pickDefault } from './lib/group.mjs';
 import { prettyName, percentile, shardOf, ASSUMPTIONS } from '../site/js/core.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, all) => (v.startsWith('--') ? a.concat([[v.slice(2), all[i + 1]]]) : a), []));
@@ -21,6 +25,7 @@ const RX = args.rxnorm || join(ROOT, 'data/raw/rxnorm/rrf');
 const PARTD = args.partd || join(ROOT, 'data/derived/partd.json');
 const OUT = args.out || join(ROOT, 'site/data');
 export const SHARDS = 64;
+export const SITE = 'https://drug-prices.usefulailab.org';
 
 
 function median(values) {
@@ -94,6 +99,7 @@ export async function build() {
   if (partd) for (const cui of Object.keys(partd.products)) if (partd.products[cui].price && rx.name.has(cui)) get(cui);
 
   const index = [];
+  const members = []; // per product, what grouping and the default strength need
   const shards = Array.from({ length: SHARDS }, () => ({}));
   let withPartD = 0;
   for (const p of products.values()) {
@@ -144,12 +150,39 @@ export async function build() {
       if (pd.selected) d.selected = 1;
     }
     shards[shardOf(p.id, SHARDS)][p.id] = d;
-    // index row: [id, name, ingredients, brands, extra search words, flags]
     const flags = (d.nadac ? 1 : 0) | (d.brandNadac ? 2 : 0) | (d.partd ? 4 : 0) | (d.otc ? 8 : 0);
     const extra = salts.map((s) => s.toLowerCase()).join(' ');
-    index.push([p.id, name, ing.join(' / '), brands.join(' / '), extra, flags]);
+    const drug = drugOf({ id: p.id, name, rxName, tty: rx.tty.get(p.id), doseForm: rxName ? rx.doseFormOf(p.id) : null });
+    members.push({
+      id: p.id, name, ing, brands, extra, flags, unit: d.unit || '', price: headlinePrice(d), drug, strength: drug.strength,
+      ndcs: p.ndcs, formularies: d.tiers ? [...d.tiers].filter((t) => t !== '0').length : 0,
+    });
+  }
+
+  // Drugs: the strengths of one ingredient (or combination) and form, and the strength each opens with.
+  const drugs = new Map();
+  for (const m of members) {
+    if (!drugs.has(m.drug.key)) drugs.set(m.drug.key, { name: m.drug.name, slug: m.drug.slug, members: [] });
+    drugs.get(m.drug.key).members.push(m);
+  }
+  const slugs = new Map();
+  for (const g of drugs.values()) {
+    if (slugs.has(g.slug)) g.slug = `${g.slug}-${g.members.map((m) => m.id).sort()[0]}`; // never happened with the 2026-12 data
+    slugs.set(g.slug, g);
+    uniqueLabels(g.members);
+    g.default = pickDefault(g.members);
+  }
+  const groupList = [...drugs.values()].sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
+  const groupIndex = new Map(groupList.map((g, i) => [g, i]));
+  for (const g of groupList) {
+    for (const m of g.members) {
+      // index row: [id, name, ingredients, brands, extra search words, flags, drug, strength label, unit, per-unit price]
+      index.push([m.id, m.name, m.ing.join(' / '), m.brands.join(' / '), m.extra, m.flags, groupIndex.get(g), m.strength, m.unit, m.price]);
+    }
   }
   index.sort((a, b) => a[1].localeCompare(b[1]));
+  // drug row: [slug, name, id of the strength it opens with]
+  const groups = groupList.map((g) => [g.slug, g.name, g.default]);
 
   rmSync(join(OUT, 'p'), { recursive: true, force: true });
   rmSync(join(OUT, 'plans'), { recursive: true, force: true });
@@ -170,7 +203,10 @@ export async function build() {
     }
   }
 
-  writeFileSync(join(OUT, 'index.json'), JSON.stringify({ v: 1, products: index }));
+  writeFileSync(join(OUT, 'index.json'), JSON.stringify({ v: 2, products: index, groups }));
+  const urls = [`${SITE}/`, ...groups.map((g) => `${SITE}/drug/?drug=${g[0]}`)];
+  writeFileSync(join(OUT, '..', 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + urls.map((u) => `<url><loc>${u.replace(/&/g, '&amp;')}</loc></url>`).join('\n') + '\n</urlset>\n');
   const meta = {
     built: new Date().toISOString().slice(0, 10),
     shards: SHARDS,
@@ -187,11 +223,24 @@ export async function build() {
     },
     formularies: partd ? partd.formularies.length : 0,
     assumptions: ASSUMPTIONS,
-    counts: { products: index.length, withNadac: index.filter((r) => r[5] & 1).length, withPartD, unmappedNdcs: unmapped },
+    counts: { products: index.length, drugs: groups.length, withNadac: index.filter((r) => r[5] & 1).length, withPartD, unmappedNdcs: unmapped },
   };
   writeFileSync(join(OUT, 'meta.json'), JSON.stringify(meta, null, 1));
   console.log(`Wrote ${OUT}: ${index.length} products (${meta.counts.withNadac} with NADAC, ${withPartD} with Part D), ${planCount} plans in ${states.length} states; ${unmapped} NADAC NDCs not in RxNorm (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
   return meta;
+}
+
+/**
+ * The per-unit price a search result shows for a product: the generic NADAC; else the cheapest brand NADAC; else
+ * the typical Medicare plan price for a 30-day fill (only when 5 or more plans price it, as on the drug page).
+ * The page turns it into a fill price with the same functions as the drug page (site/js/core.mjs).
+ */
+function headlinePrice(d) {
+  if (d.nadac) return d.nadac.perUnit;
+  if (d.brandNadac) return d.brandNadac[0].perUnit;
+  const pd = d.partd && (d.partd.g || d.partd.b);
+  const row = pd && pd['30'];
+  return row && row[3] >= 5 ? row[1] : null;
 }
 
 function readManifestUrl(key) {

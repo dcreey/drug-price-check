@@ -1,0 +1,6 @@
+# Drug Price Check, a Useful AI Lab project. Everyone is welcome to read and index this site,
+# including search engines and AI tools.
+User-agent: *
+Allow: /
+
+Sitemap: https://drug-prices.usefulailab.org/sitemap.xml

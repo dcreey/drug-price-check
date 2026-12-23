@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Drug prices: Drug Price Check</title>
+<meta name="description" content="What pharmacies pay for this drug, a cost-based cash price, a low-markup mail-order price and what Medicare plans pay, for each strength. Free, from public data; nothing you type leaves your browser.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:,">
+</head>
+<body class="drug-page">
+<header class="top slim">
+  <div class="wrap bar">
+    <a href="/" class="site">Drug Price Check</a>
+    <a href="/" id="back" class="back">Search drugs</a>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <h1 id="drug-name">Drug prices</h1>
+  <p id="drug-sub" class="sub"></p>
+  <div id="drug"><p class="status" role="status">Loading prices…</p></div>
+  <noscript><p class="warn">This page needs JavaScript to read the price files. Nothing you type is sent anywhere.</p></noscript>
+</main>
+
+<footer class="wrap foot">
+  <p>Estimates from public data; not medical advice, and not yet reviewed by a pharmacist. A free, open-source <a href="https://usefulailab.org/projects/drug-price-check">Useful AI Lab</a> project.</p>
+</footer>
+<script type="module" src="/js/drug.mjs"></script>
+</body>
+</html>

@@ -7,13 +7,13 @@
 <meta name="referrer" content="no-referrer">
 <title>Drug Price Check: what a prescription should cost</title>
 <meta name="description" content="See what pharmacies pay for a prescription drug, what a fair cash price looks like, and whether your copay is more than paying cash. Free, from public data, nothing you type leaves your browser.">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/style.css">
 <link rel="icon" href="data:,">
 </head>
 <body>
 <header class="top">
   <div class="wrap">
-    <h1><a href="#" id="home">Drug Price Check</a></h1>
+    <h1><a href="/">Drug Price Check</a></h1>
     <p class="tag">See what a prescription should cost, and whether your copay is more than paying cash.</p>
   </div>
 </header>
@@ -24,10 +24,10 @@
     <label for="q">Drug name <span class="hint">(generic or brand, with strength if you know it: “atorvastatin 20”, “Lipitor”, “metformin ER”)</span></label>
     <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Type a drug name" aria-describedby="search-status" aria-controls="results">
     <p id="search-status" class="status" role="status" aria-live="polite">Loading the drug list…</p>
+    <noscript><p class="warn">This page needs JavaScript to search the price files. Nothing you type is sent anywhere.</p></noscript>
     <ul id="results" class="results"></ul>
+    <div id="ai-search" hidden></div>
   </section>
-
-  <section id="drug" class="drug" hidden aria-live="polite"></section>
 
   <section class="about" id="about">
     <h2>What this is</h2>
@@ -42,6 +42,6 @@
 <footer class="wrap foot">
   <p>A free, open-source project of the <a href="https://usefulailab.org/projects/drug-price-check">Useful AI Lab</a>. Prices are estimates from public data and can be wrong; a pharmacist has not yet reviewed this proof of concept. MIT license.</p>
 </footer>
-<script type="module" src="js/app.mjs"></script>
+<script type="module" src="/js/app.mjs"></script>
 </body>
 </html>
