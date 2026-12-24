@@ -10,6 +10,7 @@ The data is plain JSON, rebuilt weekly from public sources.
 
 - [Drug list](https://drug-prices.usefulailab.org/data/index.json): `groups` rows are [slug, name, RxNorm id of the strength the page opens with]; `products` rows are [RxNorm id, name, ingredients, brand names, salt names, flags (1 generic NADAC price, 2 brand NADAC price, 4 Medicare price, 8 over the counter), drug (index into groups), strength label, NADAC pricing unit (EA, ML or GM), per-unit price shown in search].
 - Price details: https://drug-prices.usefulailab.org/data/p/<n>.json, where n is a 31-based string hash of the RxNorm id modulo 64 (`shardOf` in [core.mjs](https://drug-prices.usefulailab.org/js/core.mjs)). `nadac.perUnit` is the median NADAC per unit; `partd.g`/`partd.b` hold Medicare plan unit costs for generic and brand NDCs by days supply as [10th percentile, median, 90th percentile, plans].
+- Price history: https://drug-prices.usefulailab.org/data/h/<slug>.json, one file per drug: for each strength's RxNorm id, `p` is the weekly NADAC per unit (the same median as `nadac.perUnit`; the cheapest brand for brand-only strengths) for about 3 years, as change points [[date, price], ...] where each price holds until the next and null means NADAC had no price; `n` is the date of a First Time NADAC Rate for a new drug or generic. The page words it with [trend.mjs](https://drug-prices.usefulailab.org/js/trend.mjs).
 - [Sources and dates](https://drug-prices.usefulailab.org/data/meta.json), and the assumptions used.
 
 ## How the prices are worked out
@@ -19,3 +20,4 @@ The data is plain JSON, rebuilt weekly from public sources.
 - Low-markup mail order: NADAC × quantity × 1.15 + $5 pharmacy fee + $5.25 shipping, Cost Plus Drugs' published formula with NADAC standing in for their cost.
 - Medicare plans: the median plan unit cost × quantity + about $0.30.
 - Brand-name prices are before the confidential rebates drug makers pay insurers.
+- Price trend: medians of several weeks compared (now vs the start, and vs 6 months ago; ±20% or more counts as a change); a rise to 1.75× or more within the year that holds is called a jump, with the note that jumps sometimes mean a shortage. Deeper NADAC analysis: https://46brooklyn.com/nadac

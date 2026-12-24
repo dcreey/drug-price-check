@@ -36,6 +36,12 @@ export async function loadProduct(id, m) {
   const shard = await shards.get(s);
   return shard[id] || null;
 }
+const histories = new Map();
+/** A drug's NADAC price history (/data/h/<slug>.json), or null if it has none. */
+export function loadHistory(slug) {
+  if (!histories.has(slug)) histories.set(slug, getJson(`/data/h/${encodeURIComponent(slug)}.json`).catch(() => null));
+  return histories.get(slug);
+}
 export function loadPlans(st) {
   if (!plans.has(st)) plans.set(st, getJson(`/data/plans/${st}.json`));
   return plans.get(st);

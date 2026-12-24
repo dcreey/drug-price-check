@@ -114,3 +114,11 @@ details.mini summary { font-weight: 400; font-size: .85rem; }
   .headline .amount { font-size: 1.6rem; }
   .ai-bar { gap: .2rem .5rem; }
 }
+/* Price trend: one line with a sparkline drawn by trend.mjs */
+.trend { margin: .1rem 0 .3rem; font-size: .85rem; color: var(--muted); line-height: 1.35; }
+.trend span { color: var(--ink); }
+.trend.alert span { color: var(--warn); }
+.trend a { white-space: nowrap; font-size: .8rem; }
+.spark { vertical-align: middle; margin-right: .2rem; }
+.spark polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.trend.alert .spark polyline { stroke: var(--warn); }

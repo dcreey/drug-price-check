@@ -81,6 +81,55 @@ for (const f of pFiles) {
 const planDir = join(DIR, 'site/data/plans');
 if (existsSync(planDir)) for (const f of readdirSync(planDir)) if (!/^[A-Z]{2}\.json$/.test(f)) fail(`unexpected plan file ${f}`);
 
+// Price history: one file per drug, named by its address, holding only that drug's strengths, change points
+// [[date, price or null], ...] in date order inside the history window, small files.
+const hDir = join(DIR, 'site/data/h');
+const slugIndex = new Map(groups.map((row, i) => [row && row[0], i]));
+const histMeta = meta.sources?.nadacHistory;
+if (!existsSync(hDir) || !histMeta) fail('missing site/data/h or meta.sources.nadacHistory');
+else {
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  if (!DATE.test(histMeta.from || '') || histMeta.to !== meta.sources.nadac.asOf) fail(`history should end at this NADAC week (${histMeta.to})`);
+  let total = 0;
+  let histFiles = 0;
+  for (const f of readdirSync(hDir)) {
+    const m = /^([a-z0-9][a-z0-9-]{0,119})\.json$/.exec(f);
+    if (!m || !slugIndex.has(m[1])) { fail(`unexpected history file ${f}`); continue; }
+    const size = statSync(join(hDir, f)).size;
+    total += size;
+    histFiles++;
+    if (size > 60_000) fail(`history ${f} is ${size} bytes`);
+    const own = new Set(members[slugIndex.get(m[1])].map((r) => r[0]));
+    for (const [id, rec] of Object.entries(JSON.parse(readFileSync(join(hDir, f), 'utf8')))) {
+      if (!own.has(id)) { fail(`history ${f} holds ${id}, not one of its strengths`); continue; }
+      const pts = rec && rec.p;
+      if (!Array.isArray(pts) || !pts.length) { fail(`history ${f} ${id}: no points`); continue; }
+      let prev = '';
+      for (const pt of pts) {
+        if (!Array.isArray(pt) || pt.length !== 2 || !DATE.test(pt[0]) || pt[0] <= prev || pt[0] < histMeta.from || pt[0] > histMeta.to
+          || !(pt[1] === null || (typeof pt[1] === 'number' && pt[1] > 0 && pt[1] < 100000))) { fail(`history ${f} ${id}: bad point ${JSON.stringify(pt)}`); break; }
+        prev = pt[0];
+      }
+      if (rec.n != null && !DATE.test(rec.n)) fail(`history ${f} ${id}: bad first-priced date`);
+    }
+  }
+  if (total > 6_000_000) fail(`price history is ${(total / 1e6).toFixed(1)} MB (limit 6 MB)`);
+  if (histFiles < 1500) fail(`only ${histFiles} drugs have price history`);
+  // The stored history the weekly build extends: never let it quietly shrink (a lost file would cut 3 years to 1).
+  const stored = load(DIR, 'data/derived/nadac-history.json');
+  if (!stored || !Array.isArray(stored.weeks)) fail('missing data/derived/nadac-history.json');
+  else {
+    if (stored.weeks.length < 150) fail(`stored history has only ${stored.weeks.length} weeks`);
+    if (stored.weeks[0] !== histMeta.from || stored.weeks.at(-1) !== histMeta.to) fail('stored history and meta.sources.nadacHistory disagree');
+    const prevStored = PREV !== DIR ? load(PREV, 'data/derived/nadac-history.json') : null;
+    if (prevStored && prevStored.weeks.length) {
+      const later = (Date.parse(stored.weeks[0]) - Date.parse(prevStored.weeks[0])) / 86400000;
+      if (later > 100) fail(`stored history now starts ${stored.weeks[0]}, more than a quarter after ${prevStored.weeks[0]}`);
+      if (stored.weeks.length < prevStored.weeks.length - 14) fail(`stored history fell from ${prevStored.weeks.length} to ${stored.weeks.length} weeks`);
+    }
+  }
+}
+
 // The sitemap: the search page and one address per drug on this site, nothing else.
 const smPath = join(DIR, 'site/sitemap.xml');
 if (!existsSync(smPath)) fail('missing site/sitemap.xml');

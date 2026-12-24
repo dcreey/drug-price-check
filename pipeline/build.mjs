@@ -6,17 +6,23 @@
 //                     per-unit price shown in search results; and every drug, with the strength it opens with
 //   p/<n>.json        price details, split into 64 files so a lookup loads ~1/64 of the data
 //   plans/<ST>.json   Medicare drug plans offered in each state, with cost sharing per tier
+//   h/<slug>.json     each drug's NADAC price history (about 3 years, weekly, as change points), one small file per
+//                     drug so its page loads only its own; from data/derived/nadac-history.json, which this build
+//                     extends with every week of the current year's NADAC file (pipeline/lib/history.mjs)
 //   meta.json         where each number came from and how old it is; the assumptions used
 // and site/sitemap.xml: the search page and every drug's page (no dates, so it only changes when the drugs do).
 //
 // Usage: node pipeline/build.mjs [--nadac data/raw/nadac.csv] [--rxnorm data/raw/rxnorm/rrf]
-//                                [--partd data/derived/partd.json] [--out site/data]
+//                                [--partd data/derived/partd.json] [--history data/derived/nadac-history.json]
+//                                [--first-time data/raw/first-time.csv] [--out site/data]
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileLines, parseCsvLine, isoDate } from './lib/io.mjs';
 import { loadRxNorm } from './lib/rxnorm.mjs';
 import { drugOf, uniqueLabels, pickDefault } from './lib/group.mjs';
 import { prettyName, percentile, shardOf, ASSUMPTIONS } from '../site/js/core.mjs';
+import { readNadacWeeks, keyOfRow, weeklyMedians, mergeHistory, cutoffFor, sig } from './lib/history.mjs';
+import { loadHistory, saveHistory } from './history.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, all) => (v.startsWith('--') ? a.concat([[v.slice(2), all[i + 1]]]) : a), []));
 const ROOT = new URL('..', import.meta.url).pathname;
@@ -24,6 +30,8 @@ const NADAC = args.nadac || join(ROOT, 'data/raw/nadac.csv');
 const RX = args.rxnorm || join(ROOT, 'data/raw/rxnorm/rrf');
 const PARTD = args.partd || join(ROOT, 'data/derived/partd.json');
 const OUT = args.out || join(ROOT, 'site/data');
+const HISTORY = args.history || join(ROOT, 'data/derived/nadac-history.json');
+const FIRST_TIME = args['first-time'] || join(ROOT, 'data/raw/first-time.csv');
 export const SHARDS = 64;
 export const SITE = 'https://drug-prices.usefulailab.org';
 
@@ -59,6 +67,15 @@ export async function build() {
   const rx = await loadRxNorm(RX);
   const nadac = await readNadac(NADAC);
   console.log(`NADAC week ${nadac.asOf}: ${nadac.rows.length} NDCs; RxNorm: ${rx.ndc.size} NDCs (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
+  // Price history: the stored weeks plus every week of this year's file.
+  const weeks = await readNadacWeeks(NADAC, { fileLines, parseCsvLine, isoDate });
+  const cutoff = cutoffFor(nadac.asOf);
+  const history = mergeHistory(loadHistory(HISTORY), [...weeks.keys()], weeklyMedians(weeks, keyOfRow(rx)), cutoff);
+  weeks.clear();
+  if (history.weeks[history.weeks.length - 1] !== nadac.asOf) throw new Error(`History ends ${history.weeks.at(-1)}, not this week (${nadac.asOf})`);
+  saveHistory(history, HISTORY);
+  const firstTime = await readFirstTime(FIRST_TIME);
+  console.log(`History: ${history.weeks.length} weeks from ${history.weeks[0]}, ${Object.keys(history.products).length} products; ${firstTime.size} First Time NADAC Rates`);
   const partd = existsSync(PARTD) ? JSON.parse(readFileSync(PARTD, 'utf8')) : null;
   if (!partd) console.warn(`No ${PARTD}: building without Medicare Part D (run pipeline/partd.mjs).`);
 
@@ -101,6 +118,8 @@ export async function build() {
   const index = [];
   const members = []; // per product, what grouping and the default strength need
   const shards = Array.from({ length: SHARDS }, () => ({}));
+  const histOut = new Map(); // product id -> { p: change points, n?: date it was first priced as a new drug or generic }
+  let histMismatch = 0;
   let withPartD = 0;
   for (const p of products.values()) {
     const rxName = p.nadacOnly ? null : rx.name.get(p.id);
@@ -142,6 +161,27 @@ export async function build() {
           ...(gen.length ? { genericPerUnit: +median(gen).toFixed(5) } : {}),
         };
       }).sort((a, b) => a.perUnit - b.perUnit);
+    }
+    // History for the price the page leads with: the generic NADAC, else the cheapest brand.
+    const hp = history.products[p.id];
+    let series = null;
+    let descs = [];
+    if (d.nadac && hp && hp.g) { series = hp.g; descs = [...p.descs]; }
+    else if (!d.nadac && d.brandNadac && hp && hp.b) {
+      const cheapest = [...p.brands.entries()].map(([k, b]) => [k, median(b.rows.map((r) => r.perUnit)), b.rows]).sort((a, b) => a[1] - b[1])[0];
+      if (hp.b[cheapest[0]]) { series = hp.b[cheapest[0]]; descs = [...new Set(cheapest[2].map((r) => r.desc))]; }
+    }
+    if (series) {
+      const lead = d.nadac ? d.nadac.perUnit : d.brandNadac[0].perUnit;
+      const last = series[series.length - 1];
+      // Same aggregation, so the same price, up to rounding (4 significant figures here, 5 decimals on the page).
+      if (last[1] == null || Math.abs(last[1] - lead) > 0.0006 * lead) { histMismatch++; console.warn(`History differs from this week for ${p.id}: ${JSON.stringify(last)} vs ${lead}`); }
+    }
+    if (series) {
+      const rec = { p: series };
+      const ft = descs.map((x) => firstTime.get(x)).filter((f) => f && f.isNew && f.date >= history.weeks[0]).map((f) => f.date).sort()[0];
+      if (ft) rec.n = ft;
+      histOut.set(p.id, rec);
     }
     if (pd) {
       if (pd.price) { d.partd = pd.price; withPartD++; }
@@ -186,6 +226,19 @@ export async function build() {
 
   rmSync(join(OUT, 'p'), { recursive: true, force: true });
   rmSync(join(OUT, 'plans'), { recursive: true, force: true });
+  rmSync(join(OUT, 'h'), { recursive: true, force: true });
+  mkdirSync(join(OUT, 'h'), { recursive: true });
+  let histFiles = 0;
+  let histBytes = 0;
+  for (const g of groupList) {
+    const out = {};
+    for (const m of g.members.slice().sort((a, b) => a.id.localeCompare(b.id))) if (histOut.has(m.id)) out[m.id] = histOut.get(m.id);
+    if (!Object.keys(out).length) continue;
+    const text = JSON.stringify(out);
+    writeFileSync(join(OUT, 'h', `${g.slug}.json`), text);
+    histFiles++;
+    histBytes += text.length;
+  }
   mkdirSync(join(OUT, 'p'), { recursive: true });
   mkdirSync(join(OUT, 'plans'), { recursive: true });
   for (let i = 0; i < SHARDS; i++) writeFileSync(join(OUT, 'p', `${i}.json`), JSON.stringify(shards[i]));
@@ -218,6 +271,11 @@ export async function build() {
         url: readManifestUrl('nadac') || 'https://data.medicaid.gov/',
         ndcs: nadac.rows.length,
       },
+      nadacHistory: {
+        name: 'NADAC price history (the yearly NADAC datasets, weekly rows)',
+        from: history.weeks[0], to: history.weeks[history.weeks.length - 1], weeks: history.weeks.length,
+        drugs: histFiles, firstTime: firstTime.size ? 'First Time NADAC Rates (data.medicaid.gov)' : null,
+      },
       rxnorm: { name: 'RxNorm, Current Prescribable Content', publisher: 'U.S. National Library of Medicine', release: readManifestUrl('rxnorm') || null },
       partd: partd ? { ...partd.source, plans: planCount, states } : null,
     },
@@ -226,6 +284,8 @@ export async function build() {
     counts: { products: index.length, drugs: groups.length, withNadac: index.filter((r) => r[5] & 1).length, withPartD, unmappedNdcs: unmapped },
   };
   writeFileSync(join(OUT, 'meta.json'), JSON.stringify(meta, null, 1));
+  console.log(`History files: ${histFiles} drugs, ${(histBytes / 1e6).toFixed(2)} MB; ${histMismatch} products whose last history price differs from this week's`);
+  if (histMismatch) throw new Error(`${histMismatch} products' history doesn't end at this week's price: pipeline/lib/history.mjs no longer aggregates as build.mjs does`);
   console.log(`Wrote ${OUT}: ${index.length} products (${meta.counts.withNadac} with NADAC, ${withPartD} with Part D), ${planCount} plans in ${states.length} states; ${unmapped} NADAC NDCs not in RxNorm (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
   return meta;
 }
@@ -241,6 +301,28 @@ function headlinePrice(d) {
   const pd = d.partd && (d.partd.g || d.partd.b);
   const row = pd && pd['30'];
   return row && row[3] >= 5 ? row[1] : null;
+}
+
+/**
+ * First Time NADAC Rates: NDC description -> { date, isNew } (isNew: the reason is "New Drug/New Generic", not a
+ * drug that was only newly surveyed). The file has no NDC column, so it joins on the description.
+ */
+async function readFirstTime(path) {
+  const out = new Map();
+  if (!existsSync(path)) return out;
+  let col = null;
+  for await (const line of fileLines(path)) {
+    const f = parseCsvLine(line.replace(/^\uFEFF/, ''));
+    if (!col) {
+      col = { desc: f.indexOf('Drug Product'), why: f.indexOf('Primary Reason Code'), date: f.indexOf('As of Date') };
+      if (Object.values(col).some((i) => i < 0)) throw new Error(`First Time NADAC Rates columns changed: ${f.join(', ')}`);
+      continue;
+    }
+    const date = isoDate(f[col.date]);
+    const prev = out.get(f[col.desc]);
+    if (!prev || prev.date < date) out.set(f[col.desc], { date, isNew: /new drug|new generic/i.test(f[col.why] || '') });
+  }
+  return out;
 }
 
 function readManifestUrl(key) {

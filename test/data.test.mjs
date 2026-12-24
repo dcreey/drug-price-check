@@ -171,3 +171,25 @@ test('shardOf is stable and in range', () => {
     assert.ok(Number.isInteger(s) && s >= 0 && s < 64);
   }
 });
+
+// Price history (site/data/h/<slug>.json, from pipeline/lib/history.mjs, worded by site/js/trend.mjs).
+test('price history: about 3 years per drug, ending at this week\'s price, with a trend line for everyday drugs', { skip: !have && 'no site/data yet' }, async () => {
+  const { trend } = await import('../site/js/trend.mjs');
+  const hm = meta.sources.nadacHistory;
+  assert.ok(hm && hm.weeks >= 150, `history has ${hm && hm.weeks} weeks`);
+  assert.equal(hm.to, meta.sources.nadac.asOf);
+  for (const [q, slug] of [['atorvastatin 20', 'atorvastatin-oral-tablet'], ['metformin 500', 'metformin-hydrochloride-oral-tablet'], ['lisinopril 10', 'lisinopril-oral-tablet']]) {
+    const g = catalog.groups.find((x) => x.slug === slug);
+    assert.ok(g, slug);
+    const hist = JSON.parse(readFileSync(`${DATA}h/${slug}.json`, 'utf8'));
+    const p = g.default;
+    const rec = hist[p.id];
+    assert.ok(rec && rec.p.length > 3, `${q}: no history`);
+    assert.ok(rec.p[0][0] <= hm.from.slice(0, 8) + '28', `${q}: history starts ${rec.p[0][0]}`);
+    const last = rec.p.at(-1)[1];
+    const now = detail(p.id).nadac.perUnit;
+    assert.ok(Math.abs(last - now) <= 0.0006 * now, `${q}: history ends at ${last}, this week is ${now}`);
+    const t = trend(rec.p, { asOf: meta.sources.nadac.asOf, cutoff: hm.from });
+    assert.match(t.text, /^Price to pharmacies: /, q);
+  }
+});

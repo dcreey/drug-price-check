@@ -1,5 +1,5 @@
 {
- "built": "2026-12-23",
+ "built": "2026-12-24",
  "shards": 64,
  "sources": {
   "nadac": {
@@ -8,6 +8,14 @@
    "asOf": "2026-12-23",
    "url": "https://download.medicaid.gov/data/nadac-national-average-drug-acquisition-cost-12-23-2026.csv",
    "ndcs": 30245
+  },
+  "nadacHistory": {
+   "name": "NADAC price history (the yearly NADAC datasets, weekly rows)",
+   "from": "2023-10-04",
+   "to": "2026-12-23",
+   "weeks": 169,
+   "drugs": 2140,
+   "firstTime": "First Time NADAC Rates (data.medicaid.gov)"
   },
   "rxnorm": {
    "name": "RxNorm, Current Prescribable Content",

@@ -6,13 +6,16 @@ import {
   ASSUMPTIONS, money, defaultQuantity, unitLabel, acquisitionCost, fairCashPrice, costPlusEstimate,
   medicarePlanCost, compareCopay, memberCost, readDrugParams, drugQuery, costPlusLink, costPlusTerm, headlineKind, SUPPLIES,
 } from './core.mjs';
-import { $, h, loadCatalog, loadMeta, loadProduct, loadPlans, fmtDate, renderSources, aiRow } from './ui.mjs';
+import { $, h, loadCatalog, loadMeta, loadProduct, loadPlans, loadHistory, fmtDate, renderSources, aiRow } from './ui.mjs';
 import { drugText } from './share.mjs';
+import { trend, sparkPoints, monthYear } from './trend.mjs';
+
+export const DEEPER = { href: 'https://46brooklyn.com/nadac', text: '46brooklyn’s NADAC dashboard' };
 
 const A = ASSUMPTIONS;
 const state = {
   catalog: null, meta: null, group: null, product: null, d: null,
-  days: 30, qty: null, copay: null, planState: '', planId: '', planResult: null, ai: null,
+  days: 30, qty: null, copay: null, planState: '', planId: '', planResult: null, ai: null, trend: null,
 };
 
 async function init() {
@@ -121,11 +124,36 @@ function render() {
   $('#drug').replaceChildren(
     picks,
     h('div', { id: 'prices' }),
+    h('div', { id: 'trend' }),
     copayBox,
     medicareBox(),
     h('div', { id: 'explain' }),
     state.ai.el);
   renderPrices();
+  renderTrend();
+}
+
+/** The price-trend line under the prices, once the drug's history file has loaded (nothing if it has none). */
+async function renderTrend() {
+  state.trend = null;
+  const { product, group, d } = state;
+  const hist = await loadHistory(group.slug);
+  if (state.product !== product || !$('#trend')) return; // the strength changed while it loaded
+  const rec = hist && hist[product.id];
+  const hm = state.meta.sources.nadacHistory;
+  const t = rec ? trend(rec.p, { asOf: state.meta.sources.nadac.asOf, brand: !d.nadac, newSince: rec.n || null, cutoff: hm ? hm.from : null }) : null;
+  if (!t) { $('#trend').replaceChildren(); state.ai.refresh(); return; }
+  state.trend = { text: t.text, from: monthYear(rec.p[0][0]), to: fmtDate(state.meta.sources.nadac.asOf) };
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 64 18', width: '64', height: '18', class: 'spark', 'aria-hidden': 'true', focusable: 'false' })) svg.setAttribute(k, v);
+  const line = document.createElementNS(NS, 'polyline');
+  line.setAttribute('points', sparkPoints(t.values, 64, 18));
+  svg.append(line);
+  renderExplain(prices());
+  $('#trend').replaceChildren(h('p', { class: 'trend' + (t.kind === 'jump' || /shortage/.test(t.text) ? ' alert' : '') }, svg, ' ',
+    h('span', {}, t.text), ' ', h('a', { href: DEEPER.href, target: '_blank', rel: 'noopener noreferrer', title: `Deeper analysis: ${DEEPER.text}` }, 'Deeper analysis ↗')));
+  state.ai.refresh();
 }
 
 /** Every price for the current selection, as data: used by the page and by "Copy for AI". */
@@ -328,6 +356,7 @@ function renderExplain(pr) {
       h('li', {}, 'NADAC is Medicaid’s weekly survey of the invoice prices retail pharmacies pay; it leaves out off-invoice discounts. Many pharmacies charge more as their “usual” cash price; discount cards and $4 lists can be lower.'),
       h('li', {}, `Cost Plus-style: an estimate with their published formula (their own cost, often lower, isn’t public). They may not carry this drug. Their search has no address of its own, so the link opens it and you type “${costPlusTerm(state.group)}”.`),
       h('li', {}, 'Medicare plans: the middle of what each plan says it pays in-area retail pharmacies, before manufacturer rebates. Not what a member pays.'),
+      state.trend ? h('li', {}, `Price trend: NADAC every week since ${state.trend.from} (the middle value across package codes, which wobbles as codes come and go, so the wording compares several weeks at a time). A jump of 1.75× or more can come with a shortage, but NADAC doesn’t say why prices move.`) : null,
       d.brandNadac ? h('li', {}, 'Brand-name prices are before the confidential rebates drug makers pay insurers and benefit managers; the real net price is lower and isn’t public, and your copay may be based on the higher price.') : null,
       d.selected ? h('li', {}, 'Medicare negotiated this drug’s price under the Drug Price Negotiation Program; plan prices may change.') : null,
       h('li', {}, `Matched by ingredient, strength and form through RxNorm${d.rx ? ` (RxNorm ${d.id}, “${d.rx}”)` : ''}. The strength a drug opens with is a guess at the usual one; pick yours.`)),
@@ -362,6 +391,7 @@ function aiBuild(includeMine) {
       url: location.href,
       prices: all.map((p) => ({ name: p.name, amount: p.amount, how: p.how, source: p.source })),
       costPlus: `${cpl.text} at ${cpl.href}`,
+      trend: state.trend ? `${state.trend.text} (Weekly NADAC history, ${state.trend.from} to ${state.trend.to}. Deeper analysis: ${DEEPER.text}, ${DEEPER.href}.)` : null,
       caveats,
       mine,
     }),

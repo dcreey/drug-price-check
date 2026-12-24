@@ -1,12 +1,15 @@
 // Downloads the public sources into data/raw/ (never committed), only when a newer file is published.
 //   NADAC   weekly   data.medicaid.gov catalog -> newest "NADAC (National Average Drug Acquisition Cost) YYYY" CSV
+//   First Time NADAC Rates  weekly  (pinned dataset, small) -> data/raw/first-time.csv
+//   NADAC history  only with --history: the pinned yearly datasets in NADAC_YEARS -> data/raw/history/YYYY.csv,
+//                    for pipeline/history.mjs (the weekly build extends the stored history by itself)
 //   RxNorm  monthly  nlm.nih.gov RxNorm files page -> newest "RxNorm_full_prescribe_MMDDYYYY.zip" (no license needed)
 //   Part D  quarterly data.cms.gov catalog -> newest "Quarterly Prescription Drug Plan Formulary, Pharmacy Network,
 //                    and Pricing Information" zip (about 2.5 GB). Only with --partd; skipped when
 //                    data/derived/partd.json was already built from that file.
 // One request at a time, a plain User-Agent, and nothing re-downloaded that hasn't changed.
 //
-// Usage: node pipeline/fetch.mjs [--partd]
+// Usage: node pipeline/fetch.mjs [--partd] [--history]
 // Prints "PARTD_NEW=1" when a new Part D quarter was downloaded (the workflow then runs pipeline/partd.mjs).
 import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, renameSync } from 'node:fs';
 import { Readable } from 'node:stream';
@@ -39,6 +42,35 @@ async function download(url, dest) {
   const tmp = dest + '.part';
   await pipeline(Readable.fromWeb(r.body), createWriteStream(tmp));
   renameSync(tmp, dest);
+}
+
+// data.medicaid.gov (DKAN) dataset identifiers, resolved through the metastore API to their CSV. Listed in SOURCES.md.
+// The current year is found by title in the catalog (below), so a new year needs no code change; add it here when
+// it becomes history.
+export const NADAC_YEARS = {
+  2023: '4a00010a-132b-4e4d-a611-543c9521280f',
+  2024: '99315a95-37ac-4eee-946a-3c523b4c481e',
+  2025: 'f38d0706-1239-442c-a3cc-40ef1b686ac0',
+  2026: 'fbb83258-11c7-47f5-8b18-5f8e79f7e704',
+};
+export const FIRST_TIME_NADAC = 'e3af839d-8175-5be0-b94e-4a302ed7a035';
+
+/** A data.medicaid.gov dataset's CSV, from its metastore entry. */
+export async function datasetCsv(id) {
+  const item = JSON.parse(await getText(`https://data.medicaid.gov/api/1/metastore/schemas/dataset/items/${id}`));
+  const dist = (item.distribution || []).find((d) => /\.csv$/i.test(d.downloadURL || ''));
+  if (!dist) throw new Error(`data.medicaid.gov dataset ${id} has no CSV`);
+  return { id, title: item.title, url: dist.downloadURL, modified: item.modified };
+}
+
+/** Download a dataset's CSV unless the manifest says we already have that version. */
+async function fetchDataset(m, key, id, dest) {
+  const d = await datasetCsv(id);
+  if (m[key] && m[key].url === d.url && m[key].modified === d.modified && existsSync(dest)) { console.log(`${d.title} unchanged`); return; }
+  console.log(`Downloading ${d.title}: ${d.url}`);
+  await download(d.url, dest);
+  m[key] = { ...d, fetched: new Date().toISOString() };
+  writeManifest(m);
 }
 
 const readManifest = () => (existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')) : {});
@@ -97,6 +129,15 @@ async function main() {
     await download(n.url, join(RAW, 'nadac.csv'));
     m.nadac = { ...n, fetched: new Date().toISOString() };
     writeManifest(m);
+  }
+
+  await fetchDataset(m, 'firstTime', FIRST_TIME_NADAC, join(RAW, 'first-time.csv'));
+  if (process.argv.includes('--history')) {
+    mkdirSync(join(RAW, 'history'), { recursive: true });
+    for (const [year, id] of Object.entries(NADAC_YEARS)) {
+      if (+year >= +n.year) continue; // the current year is data/raw/nadac.csv
+      await fetchDataset(m, `nadac${year}`, id, join(RAW, 'history', `${year}.csv`));
+    }
   }
 
   const rx = await latestRxNorm();

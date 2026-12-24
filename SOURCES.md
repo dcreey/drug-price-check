@@ -7,6 +7,8 @@ Every source is public and free, and none needs an account or key. Raw downloads
 | Source | Publisher | What we take | URL | Terms |
 | --- | --- | --- | --- | --- |
 | NADAC (National Average Drug Acquisition Cost), yearly dataset, weekly rows | CMS, data.medicaid.gov | The newest week: NDC, description, per-unit price, unit, OTC, brand/generic class, effective date | Catalog: https://data.medicaid.gov/api/1/search?fulltext=NADAC ; file used: https://download.medicaid.gov/data/nadac-national-average-drug-acquisition-cost-12-23-2026.csv | License field: US public domain (https://www.usa.gov/publicdomain/label/1.0/) |
+| NADAC price history: the yearly NADAC datasets (weekly rows) | CMS, data.medicaid.gov | Every week since the first day of the quarter 3 years back: NDC, per-unit price, brand/generic class, as-of date. Turned into one weekly median per product (`data/derived/nadac-history.json`), which the weekly build extends with the current year's file | DKAN metastore API, no key: `https://data.medicaid.gov/api/1/metastore/schemas/dataset/items/<identifier>` gives each dataset's CSV. Identifiers (pinned in `NADAC_YEARS`, `pipeline/fetch.mjs`): 2023 `4a00010a-132b-4e4d-a611-543c9521280f`, 2024 `99315a95-37ac-4eee-946a-3c523b4c481e`, 2025 `f38d0706-1239-442c-a3cc-40ef1b686ac0`, 2026 `fbb83258-11c7-47f5-8b18-5f8e79f7e704`. The current year is found by title in the catalog search (above), so a new year needs no code change | US public domain, as above |
+| First Time NADAC Rates | CMS, data.medicaid.gov | Drug description, reason ("New Drug/New Generic" and others), as-of date: tells a new drug or generic from one only newly surveyed. Joined on the description (the file has no NDC) | Identifier `e3af839d-8175-5be0-b94e-4a302ed7a035`, through the same metastore API; downloaded weekly (about 200 KB) | US public domain, as above |
 | Quarterly Prescription Drug Plan Formulary, Pharmacy Network, and Pricing Information (2026-09-01 release) | CMS, data.cms.gov | Plan unit costs by NDC (spread across plans), formulary tiers and restrictions, plan cost sharing, plan names and areas | Catalog: https://data.cms.gov/data.json ; file used: https://data.cms.gov/sites/default/files/2026-10/062e9434-ed9d-4e83-abbd-4d64eb375949/SPUF_2026_20261007.zip ; layout: https://data.cms.gov/sites/default/files/2025-10/83da019f-fa24-483e-87de-cc089780a6a5/SPUFRecordLayout-2026.pdf ; methodology: https://data.cms.gov/sites/default/files/2025-10/cf6b8476-ca42-48c6-9fc4-281b08c6ea87/Methodology-SPUF-2026.pdf | License field: US government work (https://www.usa.gov/government-works). The catalog entry asks users to read its "Agreement for Use"; a person should read it before release (not retrieved: the landing page needs a browser) |
 | RxNorm, Current Prescribable Content (2026-12-07) | U.S. National Library of Medicine | NDC to product, product names, brand names, ingredients, salts | https://www.nlm.nih.gov/research/umls/rxnorm/docs/rxnormfiles.html ; file used: https://download.nlm.nih.gov/rxnorm/RxNorm_full_prescribe_12072026.zip | NLM: "without any licensing restrictions", no UMLS login (https://www.nlm.nih.gov/research/umls/rxnorm/docs/prescribe.html). Credited on the page |
 
@@ -26,6 +28,7 @@ Every source is public and free, and none needs an account or key. Raw downloads
 ## Links on the page (no data taken)
 
 - https://costplusdrugs.com/ (to check a real Cost Plus price)
+- https://46brooklyn.com/nadac (46brooklyn Research's free NADAC dashboard, linked as "Deeper analysis" next to the price trend; a plain link, nothing embedded)
 - https://data.medicaid.gov/, the data.cms.gov Part D dataset page, and https://www.nlm.nih.gov/research/umls/rxnorm/ (credits)
 - https://usefulailab.org/projects/drug-price-check
 
@@ -33,4 +36,6 @@ Every source is public and free, and none needs an account or key. Raw downloads
 
 - Cost Plus Drugs prices: no download or API found, and the site blocks scripts. We link instead of scraping.
 - Discount-card prices (GoodRx and others): proprietary.
+- NADAC Comparison (`a217613c-12bc-5137-8b3a-ada0e4dad1ff`, week-over-week changes with a reason): 360 MB, and its reasons are almost all "Survey Rate" or "WAC Adjustment", with nothing about shortages, so the trend line doesn't use it.
+- NADAC before October 2023 (datasets back to 2013): not needed for a 3-year trend.
 - The full RxNorm release: needs a UMLS account. The prescribable subset is enough.

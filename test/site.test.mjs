@@ -108,7 +108,9 @@ test('copied text: tables, the page address, size cap', () => {
   assert.match(t, /say so rather than guess/);
   const d = { name: 'Atorvastatin oral tablet', strength: '20 mg', supply: '30-day supply, 30 tablets', url, costPlus: 'x', caveats: ['c'], prices: [{ name: 'Cost-based cash price', amount: '$11.84', how: 'h', source: 's' }] };
   const plain = drugText({ ...d, mine: [] });
-  assert.ok(!plain.includes('My numbers'));
+  assert.ok(!plain.includes('My numbers') && !plain.includes('Price to pharmacies'));
+  const tr = 'Price to pharmacies: down 30% since Oct 2023, steady for 6 months. (Weekly NADAC history, Oct 2023 to Dec 23, 2026. Deeper analysis: 46brooklyn’s NADAC dashboard, https://46brooklyn.com/nadac.)';
+  assert.ok(drugText({ ...d, mine: [], trend: tr }).includes(`\n${tr}\n`));
   assert.ok(drugText({ ...d, mine: ['My copay for this fill: $25.00.'] }).includes('My copay for this fill: $25.00.'));
   const big = drugText({ ...d, mine: [], caveats: ['y'.repeat(MAX_TEXT * 2)] });
   assert.ok(big.length <= MAX_TEXT && big.includes(`the full view is at ${url}`));
