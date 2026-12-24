@@ -1,0 +1,37 @@
+# Manual refreshes for Drug Price Check (lab rule 35). Read weekly by tools/refreshes.mjs in useful-ai-lab.
+# NADAC, RxNorm and the quarterly Part D files are fetched by the weekly workflow; a person merges its pull request.
+
+- id: weekly-data-pr
+  what: "Review and merge the \"Weekly drug prices\" pull request"
+  why_manual: "The weekly workflow proposes a pull request; nothing is published until a person merges it"
+  schedule: { every_days: 10 }
+  lead_days: 0
+  who: owner+agent
+  agent_prompt: "In ~/dev/drug-price-check, open the newest 'Weekly drug prices' pull request (gh pr list). Check out its branch, run node --test and node pipeline/validate.mjs, and spot-check five drugs whose price changed most against NADAC on data.medicaid.gov. Report whether it is safe to merge. Don't merge: the owner merges."
+  done_when: { path: site/data }
+  est_time: 15m
+  est_cost: $0
+
+- id: part-d-yearly-parameters
+  what: "Add next year's standard Part D figures (out-of-pocket cap, deductible) to site/js/medicare.mjs"
+  why_manual: "CMS publishes them once a year in a PDF (the Rate Announcement); no feed carries them"
+  schedule: { yearly: "04-15" }
+  lead_days: 14
+  who: agent
+  agent_prompt: "In ~/dev/drug-price-check, read CMS's Calendar Year Rate Announcement for next year (Part D redesign table: out-of-pocket threshold and standard deductible). Add the year to the table in site/js/medicare.mjs (cap, maxDeductible), update the comment above it and the Part D row in SOURCES.md, run node --test, and commit. Don't push."
+  done_when: { path: site/js/medicare.mjs, match: 'cap: [0-9]+, maxDeductible' }
+  est_time: 30m
+  est_cost: $0
+  confirm: "The repo takes 2027's $2,400 cap and $700 deductible from the CY 2027 Rate Announcement, which CMS publishes in early April, not October as assumed"
+
+- id: part-d-2027-plan-year
+  what: Check the 2027 Part D plan files switched the plan comparison to 2027 and the $2,400 cap
+  why_manual: "The switch happens on its own when the 2027 files arrive (DECISIONS 76); a person confirms the plan comparison reads them right"
+  schedule: { once: "2027-02-15" }
+  lead_days: 14
+  who: agent
+  agent_prompt: "In ~/dev/drug-price-check, check that data/derived/partd.json now holds the 2027 plan files and that /plans/ uses the $2,400 cap and $700 deductible (run node --test and try one state in a local build). Fix anything still tied to 2026, update DECISIONS 76, and commit. Don't push."
+  done_when: { issue: closed }
+  est_time: 30m
+  est_cost: $0
+  confirm: "When CMS posts the first 2027 quarter of the Part D formulary and pricing files (expected around January 2027)"
