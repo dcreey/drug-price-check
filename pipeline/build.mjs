@@ -10,7 +10,9 @@
 //                     drug so its page loads only its own; from data/derived/nadac-history.json, which this build
 //                     extends with every week of the current year's NADAC file (pipeline/lib/history.mjs)
 //   meta.json         where each number came from and how old it is; the assumptions used
-// and site/sitemap.xml: the search page and every drug's page (no dates, so it only changes when the drugs do).
+// and site/sitemap.xml: the search page and every drug's page, each with <lastmod>: for a drug, the last date one of
+// its prices changed (its NADAC history, else the NADAC effective date) or the Medicare file it uses came out; for
+// the search page, this NADAC week. A drug's date moves only when its prices do.
 //
 // Usage: node pipeline/build.mjs [--nadac data/raw/nadac.csv] [--rxnorm data/raw/rxnorm/rrf]
 //                                [--partd data/derived/partd.json] [--history data/derived/nadac-history.json]
@@ -118,6 +120,7 @@ export async function build() {
   const index = [];
   const members = []; // per product, what grouping and the default strength need
   const shards = Array.from({ length: SHARDS }, () => ({}));
+  const partdDate = partd ? partdRelease(partd.source) : null;
   const histOut = new Map(); // product id -> { p: change points, n?: date it was first priced as a new drug or generic }
   let histMismatch = 0;
   let withPartD = 0;
@@ -179,7 +182,9 @@ export async function build() {
     }
     if (series) {
       const rec = { p: series };
-      const ft = descs.map((x) => firstTime.get(x)).filter((f) => f && f.isNew && f.date >= history.weeks[0]).map((f) => f.date).sort()[0];
+      // Only when it matches when this product's prices start (within 8 weeks): a description can be shared.
+      const start = Date.parse(series.find((x) => x[1] != null)[0]);
+      const ft = descs.map((x) => firstTime.get(x)).filter((f) => f && f.isNew && f.date >= history.weeks[0] && Math.abs(Date.parse(f.date) - start) <= 56 * 86400000).map((f) => f.date).sort()[0];
       if (ft) rec.n = ft;
       histOut.set(p.id, rec);
     }
@@ -195,7 +200,7 @@ export async function build() {
     const drug = drugOf({ id: p.id, name, rxName, tty: rx.tty.get(p.id), doseForm: rxName ? rx.doseFormOf(p.id) : null });
     members.push({
       id: p.id, name, ing, brands, extra, flags, unit: d.unit || '', price: headlinePrice(d), drug, strength: drug.strength,
-      ndcs: p.ndcs, formularies: d.tiers ? [...d.tiers].filter((t) => t !== '0').length : 0,
+      lastmod: lastChanged(d, histOut.get(p.id), partdDate), ndcs: p.ndcs, formularies: d.tiers ? [...d.tiers].filter((t) => t !== '0').length : 0,
     });
   }
 
@@ -257,9 +262,9 @@ export async function build() {
   }
 
   writeFileSync(join(OUT, 'index.json'), JSON.stringify({ v: 2, products: index, groups }));
-  const urls = [`${SITE}/`, ...groups.map((g) => `${SITE}/drug/?drug=${g[0]}`)];
+  const urls = [[`${SITE}/`, nadac.asOf], ...groupList.map((g) => [`${SITE}/drug/?drug=${g.slug}`, g.members.map((m) => m.lastmod).filter(Boolean).sort().pop() || nadac.asOf])];
   writeFileSync(join(OUT, '..', 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    + urls.map((u) => `<url><loc>${u.replace(/&/g, '&amp;')}</loc></url>`).join('\n') + '\n</urlset>\n');
+    + urls.map(([u, d]) => `<url><loc>${u.replace(/&/g, '&amp;')}</loc><lastmod>${d}</lastmod></url>`).join('\n') + '\n</urlset>\n');
   const meta = {
     built: new Date().toISOString().slice(0, 10),
     shards: SHARDS,
@@ -323,6 +328,25 @@ async function readFirstTime(path) {
     if (!prev || prev.date < date) out.set(f[col.desc], { date, isNew: /new drug|new generic/i.test(f[col.why] || '') });
   }
   return out;
+}
+
+/** When a drug page's prices last changed: its price history's last change, else NADAC's effective date; or the
+ * release of the Medicare file it shows, if later. */
+export function lastChanged(d, hist, partdDate) {
+  const dates = [];
+  if (hist) dates.push(hist.p[hist.p.length - 1][0]);
+  else {
+    if (d.nadac) dates.push(d.nadac.effective);
+    if (d.brandNadac) dates.push(...d.brandNadac.map((b) => b.effective));
+  }
+  if (d.partd && partdDate) dates.push(partdDate);
+  return dates.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '')).sort().pop() || null;
+}
+
+/** The Medicare file's release date, from its name (SPUF_2026_20261007.zip), else the day it was processed. */
+function partdRelease(src) {
+  const m = /_(\d{4})(\d{2})(\d{2})\.zip$/.exec((src && src.file) || '');
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : (src && src.built) || null;
 }
 
 function readManifestUrl(key) {

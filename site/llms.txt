@@ -2,7 +2,7 @@
 
 > What a U.S. prescription drug should cost, from public prices, and whether a copay is more than paying cash. A Useful AI Lab project: https://usefulailab.org/projects/drug-price-check. Source: https://github.com/dcreey/drug-price-check
 
-Each drug (one ingredient or combination in one form, such as "Atorvastatin oral tablet") has a page at https://drug-prices.usefulailab.org/drug/?drug=<slug>&strength=<RxNorm id>&days=<30|90>&qty=<amount>; [the sitemap](https://drug-prices.usefulailab.org/sitemap.xml) lists every drug. A search is https://drug-prices.usefulailab.org/?q=<words>. Prices are estimates, not medical advice.
+Each drug (one ingredient or combination in one form, such as "Atorvastatin oral tablet") has a page at https://drug-prices.usefulailab.org/drug/?drug=<slug>&strength=<RxNorm id>&days=<30|90>&qty=<amount>; [the sitemap](https://drug-prices.usefulailab.org/sitemap.xml) lists every drug, with `lastmod` set to the date its prices last changed (NADAC or the Medicare file). A search is https://drug-prices.usefulailab.org/?q=<words>. Prices are estimates, not medical advice.
 
 ## Data
 

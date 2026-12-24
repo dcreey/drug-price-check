@@ -137,6 +137,8 @@ else {
   const locs = [...readFileSync(smPath, 'utf8').matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
   if (locs.length !== groups.length + 1) fail(`sitemap lists ${locs.length} addresses, expected ${groups.length + 1}`);
   for (const l of locs) if (!/^https:\/\/drug-prices\.usefulailab\.org\/(drug\/\?drug=[a-z0-9-]+)?$/.test(l)) { fail(`unexpected sitemap address ${l}`); break; }
+  const mods = [...readFileSync(smPath, 'utf8').matchAll(/<lastmod>([^<]*)<\/lastmod>/g)].map((m) => m[1]);
+  if (mods.length !== locs.length || mods.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || d > meta.built)) fail('every sitemap address needs a <lastmod> date, not after the build');
 }
 
 // Counts and change limits against what's on main now.

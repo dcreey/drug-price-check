@@ -69,3 +69,12 @@ test('reads both spellings of the yearly NADAC files', async () => {
   writeFileSync(bad, 'NDC,Price\n1,2\n');
   await assert.rejects(readNadacWeeks(bad, { fileLines, parseCsvLine, isoDate }), /columns changed/);
 });
+
+test('sitemap dates: a drug page changes when its prices change or a new Medicare file comes out', async () => {
+  const { lastChanged } = await import('../pipeline/build.mjs');
+  const hist = { p: [['2024-01-03', 1], ['2026-11-18', 1.2]] };
+  assert.equal(lastChanged({ nadac: { effective: '2026-12-01' } }, hist, null), '2026-11-18');
+  assert.equal(lastChanged({ nadac: { effective: '2026-12-01' }, partd: {} }, null, '2026-10-07'), '2026-12-01');
+  assert.equal(lastChanged({ partd: {} }, null, '2026-10-07'), '2026-10-07');
+  assert.equal(lastChanged({}, null, null), null);
+});
