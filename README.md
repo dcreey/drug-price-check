@@ -54,6 +54,7 @@ node pipeline/validate.mjs         # the same data check the weekly job uses
 | `site/js/core.mjs` | Matching and price math, shared by the page, the pipeline and the tests. All assumptions are in `ASSUMPTIONS`. |
 | `site/js/trend.mjs` | The price-trend line and sparkline on a drug's page ("Price to pharmacies: down 30% since Oct 2023, steady for 6 months"). The wording rules are at the top of the file and tested in `test/trend.test.mjs`. |
 | `site/js/forms.mjs` | "Ways to pay less": the same daily amount clearly cheaper as two lower-strength tablets or the other form, or (ask your doctor) immediate release. Never tablet splitting. Rules in DECISIONS 26. |
+| `site/js/supply.mjs` | Cost per month of a 30-, 60- and 90-day fill (cost-based cash and the Cost Plus formula), and when a 90-day fill is clearly cheaper (DECISIONS 27). |
 | `site/js/app.mjs`, `site/js/drug.mjs` | The search page (`/?q=...`) and the drug page (`/drug/?drug=...&strength=...&days=...&qty=...`). Searches and selections live in the address, so reload, back and shared links show the same thing; the copay never does. They load data only from this site and send nothing anywhere. `ui.mjs` holds what both share, `share.mjs` the "Copy for AI" text and links. |
 | `.github/workflows/update.yml` | Every Thursday: fetch, build, test, check, and open the "Weekly drug prices" pull request. Nothing goes live until a person merges it. |
 

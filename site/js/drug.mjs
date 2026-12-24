@@ -10,6 +10,7 @@ import { $, h, loadCatalog, loadMeta, loadProduct, loadPlans, loadHistory, fmtDa
 import { drugText } from './share.mjs';
 import { trend, sparkPoints, monthYear } from './trend.mjs';
 import { cheaperForms, SPLIT_NOTE } from './forms.mjs';
+import { supplyCosts, supplyAdvice, FEE_NOTE } from './supply.mjs';
 
 export const DEEPER = { href: 'https://46brooklyn.com/nadac', text: '46brooklyn’s NADAC dashboard' };
 
@@ -235,25 +236,33 @@ function renderPrices() {
 /** Ways to pay less for the current selection, as data: used by the page and by "Copy for AI". */
 function savings() {
   const { d, product, qty, days } = state;
-  if (!d.nadac || !qty || d.unit !== 'EA') return { forms: [] };
-  const perDay = qty / days;
-  return { forms: cheaperForms(state.catalog, product, perDay) };
+  if (!d.nadac || !qty) return { forms: [], supply: null, advice: [], all: [] };
+  const perDay = qty / days; // units a day (tablets, or mL or g for liquids and creams)
+  const forms = d.unit === 'EA' ? cheaperForms(state.catalog, product, perDay) : [];
+  const supply = supplyCosts(d.nadac.perUnit, perDay);
+  const advice = supplyAdvice(supply);
+  return { forms, supply, advice, all: [...advice, ...forms].sort((a, b) => b.saves - a.saves) };
 }
+
+/** "30-day $11.84 · 60-day $7.42 · 90-day $4.51" a month, for one kind of price. */
+const perMonthText = (rows, key) => rows.map((r) => `${r.days}-day ${money(r[key])}`).join(' · ');
 
 /** One line ("Ways to pay less") that opens to the details; nothing when there's nothing to say. */
 function renderSave() {
   const box = $('#save');
   if (!box) return;
   const s = savings();
-  if (!s.forms.length) { box.replaceChildren(); return; }
-  const best = s.forms[0];
+  if (!s.supply) { box.replaceChildren(); return; }
+  const best = s.all[0];
   const link = (p) => `/drug/?drug=${state.catalog.groups[p.g].slug}&strength=${p.id}`;
   box.replaceChildren(h('details', { class: 'save' },
-    h('summary', {}, `Ways to pay less: about ${money(best.saves)} a month`),
+    h('summary', {}, best ? `Ways to pay less: about ${money(best.saves)} a month` : 'Cost per month by supply'),
     h('ul', { class: 'small' },
+      h('li', {}, `Per month, cost-based cash: ${perMonthText(s.supply, 'cashMonth')}. Cost Plus-style mail order: ${perMonthText(s.supply, 'costPlusMonth')}.`),
+      s.advice.map((a) => h('li', {}, a.text)),
       s.forms.map((f) => h('li', {}, f.text, ' ', h('a', { href: link(f.product) }, 'See its prices'), '.')),
-      h('li', {}, SPLIT_NOTE),
-      h('li', {}, 'Prices are 30-day cost-based cash estimates from this week’s NADAC. Don’t change how you take a medicine without your pharmacist or doctor.'))));
+      s.forms.length ? h('li', {}, SPLIT_NOTE) : null,
+      h('li', {}, `${FEE_NOTE} Estimates from this week’s NADAC. Don’t change how you take a medicine without your pharmacist or doctor.`))));
 }
 
 /** The cash options a copay is compared with, for the current quantity. */
@@ -418,7 +427,7 @@ function aiBuild(includeMine) {
       url: location.href,
       prices: all.map((p) => ({ name: p.name, amount: p.amount, how: p.how, source: p.source })),
       costPlus: `${cpl.text} at ${cpl.href}`,
-      save: savings().forms.map((f) => f.text),
+      save: (() => { const s = savings(); return s.supply ? [`Cost per month, cost-based cash: ${perMonthText(s.supply, 'cashMonth')}; Cost Plus-style mail order: ${perMonthText(s.supply, 'costPlusMonth')}.`, ...s.all.map((f) => f.text)] : []; })(),
       trend: state.trend ? `${state.trend.text} (Weekly NADAC history, ${state.trend.from} to ${state.trend.to}. Deeper analysis: ${DEEPER.text}, ${DEEPER.href}.)` : null,
       caveats,
       mine,

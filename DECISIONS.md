@@ -52,3 +52,9 @@ These are calls I would normally have asked the owner about. Each one says what 
     - **Splitting tablets is never suggested:** RxNorm and NADAC don't say which tablets are scored, and the page says so.
     - **Scope:** single-ingredient tablets and capsules with a "N mg" strength only; combinations aren't covered.
     - **Results on the 2026-12-23 data:** 27 strengths have a half-strength option, 9 the other form and 30 immediate release. Most everyday generics, such as atorvastatin and metformin, have none, because they're already cheap. The suggestions are also in Copy for AI.
+27. **30-, 60- and 90-day costs (December 2026).** The "Ways to pay less" line also opens to the cost per month of a 30-, 60- and 90-day fill, for both the cost-based cash price and the Cost Plus formula (`site/js/supply.mjs`). It is always shown when there's a NADAC price and a quantity.
+    - **Why longer fills are cheaper:** the fill fee ($11), and Cost Plus's pharmacy fee and shipping ($10.25), are paid once per fill.
+    - **When it's called clearly cheaper:** a 90-day fill must save at least 20% and $3 a month over a 30-day fill of the same kind. That is the pharmacy for the cash price and mail order for Cost Plus.
+    - **What the rule means in practice:** under this model a 90-day fill always saves $7.33 a month, so the rule is really "the drug costs under about $26 a month".
+    - **Cost Plus vs the cash price:** Cost Plus-style is almost never below the cost-based cash price, because its markup and fees are about the fill fee. So the page compares mail order only with mail order.
+    - **Medicare plan prices aren't included:** plans set their own 90-day cost sharing, which the plan lookup shows.
