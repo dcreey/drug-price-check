@@ -20,4 +20,5 @@ The data is plain JSON, rebuilt weekly from public sources.
 - Low-markup mail order: NADAC × quantity × 1.15 + $5 pharmacy fee + $5.25 shipping, Cost Plus Drugs' published formula with NADAC standing in for their cost.
 - Medicare plans: the median plan unit cost × quantity + about $0.30.
 - Brand-name prices are before the confidential rebates drug makers pay insurers.
+- Ways to pay less: the same daily amount as two tablets of half the strength, or the capsule instead of the tablet (or the reverse), when it saves at least 30% and $5 a month of cost-based cash price; immediate release for an extended-release drug only as "ask your doctor; dosing differs". Never tablet splitting (the data doesn't say which tablets are scored).
 - Price trend: medians of several weeks compared (now vs the start, and vs 6 months ago; ±20% or more counts as a change); a rise to 1.75× or more within the year that holds is called a jump, with the note that jumps sometimes mean a shortage. Deeper NADAC analysis: https://46brooklyn.com/nadac

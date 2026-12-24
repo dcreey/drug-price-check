@@ -9,6 +9,7 @@ import {
 import { $, h, loadCatalog, loadMeta, loadProduct, loadPlans, loadHistory, fmtDate, renderSources, aiRow } from './ui.mjs';
 import { drugText } from './share.mjs';
 import { trend, sparkPoints, monthYear } from './trend.mjs';
+import { cheaperForms, SPLIT_NOTE } from './forms.mjs';
 
 export const DEEPER = { href: 'https://46brooklyn.com/nadac', text: '46brooklyn’s NADAC dashboard' };
 
@@ -125,6 +126,7 @@ function render() {
     picks,
     h('div', { id: 'prices' }),
     h('div', { id: 'trend' }),
+    h('div', { id: 'save' }),
     copayBox,
     medicareBox(),
     h('div', { id: 'explain' }),
@@ -223,10 +225,35 @@ function renderPrices() {
       l.key === 'costplus' ? h('a', { class: 'l-link', href: cpl.href, target: '_blank', rel: 'noopener noreferrer', title: cpl.text }, `Cost Plus: search “${cpl.term}” ↗`) : null))));
   }
   box.replaceChildren(...kids);
+  renderSave();
   renderExplain(pr);
   renderVerdict();
   renderPlan();
   state.ai.refresh();
+}
+
+/** Ways to pay less for the current selection, as data: used by the page and by "Copy for AI". */
+function savings() {
+  const { d, product, qty, days } = state;
+  if (!d.nadac || !qty || d.unit !== 'EA') return { forms: [] };
+  const perDay = qty / days;
+  return { forms: cheaperForms(state.catalog, product, perDay) };
+}
+
+/** One line ("Ways to pay less") that opens to the details; nothing when there's nothing to say. */
+function renderSave() {
+  const box = $('#save');
+  if (!box) return;
+  const s = savings();
+  if (!s.forms.length) { box.replaceChildren(); return; }
+  const best = s.forms[0];
+  const link = (p) => `/drug/?drug=${state.catalog.groups[p.g].slug}&strength=${p.id}`;
+  box.replaceChildren(h('details', { class: 'save' },
+    h('summary', {}, `Ways to pay less: about ${money(best.saves)} a month`),
+    h('ul', { class: 'small' },
+      s.forms.map((f) => h('li', {}, f.text, ' ', h('a', { href: link(f.product) }, 'See its prices'), '.')),
+      h('li', {}, SPLIT_NOTE),
+      h('li', {}, 'Prices are 30-day cost-based cash estimates from this week’s NADAC. Don’t change how you take a medicine without your pharmacist or doctor.'))));
 }
 
 /** The cash options a copay is compared with, for the current quantity. */
@@ -391,6 +418,7 @@ function aiBuild(includeMine) {
       url: location.href,
       prices: all.map((p) => ({ name: p.name, amount: p.amount, how: p.how, source: p.source })),
       costPlus: `${cpl.text} at ${cpl.href}`,
+      save: savings().forms.map((f) => f.text),
       trend: state.trend ? `${state.trend.text} (Weekly NADAC history, ${state.trend.from} to ${state.trend.to}. Deeper analysis: ${DEEPER.text}, ${DEEPER.href}.)` : null,
       caveats,
       mine,

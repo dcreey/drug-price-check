@@ -52,7 +52,7 @@ export function searchText({ query, url, results, total, asOf }, max = 40) {
 }
 
 /**
- * Text for a drug page. d = { name, strength, supply, url, prices: [{ name, amount, how, source }], trend, costPlus,
+ * Text for a drug page. d = { name, strength, supply, url, prices: [{ name, amount, how, source }], trend, save: [..], costPlus,
  * caveats: [..], mine: [..] (the person's numbers, only when they chose to include them) }.
  */
 export function drugText(d) {
@@ -63,6 +63,7 @@ export function drugText(d) {
     '',
   ];
   if (d.trend) lines.push(d.trend);
+  if (d.save && d.save.length) lines.push('', 'Ways to pay less (estimates; ask a pharmacist or doctor before changing anything):', ...d.save.map((x) => `- ${x}`));
   if (d.costPlus) lines.push(`Cost Plus Drugs’ real price: ${d.costPlus}`);
   if (d.mine && d.mine.length) lines.push('', 'My numbers:', ...d.mine.map((m) => `- ${m}`));
   lines.push('', ...d.caveats.map((c) => `- ${c}`), '',

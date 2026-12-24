@@ -122,3 +122,6 @@ details.mini summary { font-weight: 400; font-size: .85rem; }
 .spark { vertical-align: middle; margin-right: .2rem; }
 .spark polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .trend.alert .spark polyline { stroke: var(--warn); }
+details.save { border-top: 0; padding-top: 0; margin-top: 0; }
+details.save summary { font-size: .88rem; }
+details.save ul { padding-left: 1.1rem; margin: .3rem 0; }
