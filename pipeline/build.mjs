@@ -5,7 +5,8 @@
 //                     (the strengths of one ingredient and form, pipeline/lib/group.mjs), strength label and the
 //                     per-unit price shown in search results; and every drug, with the strength it opens with
 //   p/<n>.json        price details, split into 64 files so a lookup loads ~1/64 of the data
-//   plans/<ST>.json   Medicare drug plans offered in each state, with cost sharing per tier
+//   plans/<ST>.json   Medicare drug plans offered in each state, with cost sharing per tier and, for local Medicare
+//                     Advantage plans, the counties they're offered in; and the state's county names
 //   h/<slug>.json     each drug's NADAC price history (about 3 years, weekly, as change points), one small file per
 //                     drug so its page loads only its own; from data/derived/nadac-history.json, which this build
 //                     extends with every week of the current year's NADAC file (pipeline/lib/history.mjs)
@@ -252,10 +253,15 @@ export async function build() {
   const states = [];
   if (partd) {
     for (const [st, ids] of Object.entries(partd.byState).sort()) {
-      const list = ids.map((id) => partd.plans[id]).filter((p) => p && p.cost).map((p) => ({ id: p.id, name: p.name, org: p.org, f: p.f, premium: p.premium, deductible: p.deductible, snp: p.snp, cost: p.cost }));
+      // c: the state's counties a local Medicare Advantage plan is offered in (other plans cover the whole state).
+      const list = ids.map((id) => partd.plans[id]).filter((p) => p && p.cost).map((p) => {
+        const c = p.c ? p.c.filter((code) => partd.counties?.[code]?.[0] === st) : null;
+        return { id: p.id, name: p.name, org: p.org, f: p.f, premium: p.premium, deductible: p.deductible, snp: p.snp, ...(c && c.length ? { c } : {}), cost: p.cost };
+      });
       list.sort((a, b) => a.name.localeCompare(b.name));
       if (!list.length) continue;
-      writeFileSync(join(OUT, 'plans', `${st}.json`), JSON.stringify(list));
+      const counties = Object.fromEntries(Object.entries(partd.counties || {}).filter(([, v]) => v[0] === st).map(([code, v]) => [code, v[1]]).sort((a, b) => a[1].localeCompare(b[1])));
+      writeFileSync(join(OUT, 'plans', `${st}.json`), JSON.stringify({ plans: list, counties }));
       states.push(st);
       planCount += list.length;
     }

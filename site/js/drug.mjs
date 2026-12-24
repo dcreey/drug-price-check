@@ -9,7 +9,7 @@ import {
 import { $, h, loadCatalog, loadMeta, loadProduct, loadPlans, loadHistory, fmtDate, renderSources, aiRow } from './ui.mjs';
 import { drugText } from './share.mjs';
 import { trend, sparkPoints, monthYear } from './trend.mjs';
-import { cheaperForms, SPLIT_NOTE } from './forms.mjs';
+import { cheaperForms, SPLIT_NOTE, NO_IR_HINT } from './forms.mjs';
 import { supplyCosts, supplyAdvice, FEE_NOTE } from './supply.mjs';
 
 export const DEEPER = { href: 'https://46brooklyn.com/nadac', text: '46brooklyn’s NADAC dashboard' };
@@ -145,7 +145,7 @@ async function renderTrend() {
   const rec = hist && hist[product.id];
   const hm = state.meta.sources.nadacHistory;
   const t = rec ? trend(rec.p, { asOf: state.meta.sources.nadac.asOf, brand: !d.nadac, newSince: rec.n || null, cutoff: hm ? hm.from : null }) : null;
-  if (!t) { $('#trend').replaceChildren(); state.ai.refresh(); return; }
+  if (!t) { $('#trend').replaceChildren(); renderExplain(prices()); state.ai.refresh(); return; }
   state.trend = { text: t.text, from: monthYear(rec.p[0][0]), to: fmtDate(state.meta.sources.nadac.asOf) };
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
@@ -240,7 +240,8 @@ function savings() {
   const perDay = qty / days; // units a day (tablets, or mL or g for liquids and creams)
   const forms = d.unit === 'EA' ? cheaperForms(state.catalog, product, perDay) : [];
   const supply = supplyCosts(d.nadac.perUnit, perDay);
-  const advice = supplyAdvice(supply);
+  // No "ask for a 90-day prescription" for opioids and stimulants (90-day fills are limited for them).
+  const advice = NO_IR_HINT.test(state.group.name.toLowerCase()) ? [] : supplyAdvice(supply);
   return { forms, supply, advice, all: [...advice, ...forms].sort((a, b) => b.saves - a.saves) };
 }
 
@@ -310,7 +311,7 @@ function medicareBox() {
   const filter = h('input', { id: 'plan-filter', type: 'search', placeholder: 'Filter by name or ID (H1234-001)', autocomplete: 'off', disabled: !state.planState });
   const fillPlans = async () => {
     planSel.replaceChildren(h('option', { value: '' }, 'Loading plans…'));
-    const list = await loadPlans(state.planState);
+    const list = (await loadPlans(state.planState)).plans;
     const f = filter.value.trim().toLowerCase();
     const shown = list.filter((p) => !f || p.name.toLowerCase().includes(f) || p.id.toLowerCase().includes(f) || p.org.toLowerCase().includes(f));
     planSel.replaceChildren(h('option', { value: '' }, `Choose your plan (${shown.length})`), ...shown.slice(0, 400).map((p) => h('option', { value: p.id, selected: p.id === state.planId }, `${p.name} (${p.id})`)));
@@ -335,7 +336,7 @@ async function renderPlan() {
   if (!out) return;
   const d = state.d;
   if (!state.planState || !state.planId) { out.replaceChildren(); return; }
-  const plan = (await loadPlans(state.planState)).find((p) => p.id === state.planId);
+  const plan = (await loadPlans(state.planState)).plans.find((p) => p.id === state.planId);
   if (!plan) { out.replaceChildren(); return; }
   const tier = +(d.tiers[plan.f] || 0);
   if (!tier) {

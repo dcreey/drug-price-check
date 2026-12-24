@@ -21,7 +21,7 @@ test('cost per month: the fill fee is paid once per fill, so longer fills cost l
 test('cheap generic: a 90-day fill is clearly cheaper', () => {
   const a = supplyAdvice(supplyCosts(0.028, 1));
   assert.equal(a[0].key, '90');
-  assert.equal(a[0].text, 'A 90-day fill could cost about $4.51 a month instead of $11.84: the fill fee is paid once, not three times. Ask your doctor for a 90-day prescription.');
+  assert.equal(a[0].text, 'If you take it every day, a 90-day fill could cost about $4.51 a month instead of $11.84: the fill fee is paid once, not three times. Ask your doctor for a 90-day prescription.');
   assert.equal(a[0].saves, 7.33);
 });
 

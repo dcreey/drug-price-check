@@ -90,3 +90,14 @@ test('restrictions are named per drug', () => {
   assert.deepEqual(yearCost(plan('A'), [g], R26).restricted, ['Generic (quantity limit)']);
   assert.deepEqual(yearCost(plan('B', { f: 1 }), [g], R26).restricted, ['Generic (prior authorization, quantity limit)']);
 });
+
+test('local Medicare Advantage plans count only in the counties they are offered in', () => {
+  const plans = [plan('H1', { c: ['39049'] }), plan('H2', { c: ['39035'] }), plan('S1'), plan('R1')];
+  assert.deepEqual(rankPlans(plans, [generic], { year: 2026, county: '39049' }).map((x) => x.plan.id).sort(), ['H1', 'R1', 'S1']);
+});
+
+test('covered insulin: at most $35 a month and no deductible', () => {
+  const insulin = { name: 'Insulin glargine pen injector, 100 units/mL', qty: 15, d: { tiers: '3', partd: { b: { 30: [30, 30, 30, 900] } } } }; // $450.30
+  const r = yearCost(plan('A', { deductible: 615 }), [insulin], R26);
+  assert.equal(r.covered, 12 * 35);
+});

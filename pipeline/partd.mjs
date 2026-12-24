@@ -8,7 +8,8 @@
 //     and without manufacturer discounts). One value per plan (its NDCs averaged), then p10 / median / p90.
 //   - formularies: each product's tier on each formulary, and whether it needs prior authorization, has a
 //     quantity limit or step therapy.
-//   - plans: name, premium, deductible, formulary, and cost sharing per tier (initial coverage), by state.
+//   - plans: name, premium, deductible, formulary, and cost sharing per tier (initial coverage), by state; the
+//     counties a local Medicare Advantage plan is offered in (c), and county names (geographic locator file).
 //
 // Usage: node pipeline/partd.mjs [--spuf data/raw/spuf] [--rxnorm data/raw/rxnorm/rrf] [--out data/derived/partd.json]
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -61,10 +62,12 @@ export async function buildPartD() {
   const planStates = new Map(); // planId -> Set(state)
   const geo = { pdp: new Map(), ma: new Map() }; // region code -> Set(state name)
   const stateAbbr = STATE_ABBR;
+  const counties = {}; // county code -> [state, county name]
   for await (const f of rows(findZip('geographic locator'))) {
-    const [, statename, , maRegion, , pdpRegion] = f;
+    const [code, statename, county, maRegion, , pdpRegion] = f;
     const st = stateAbbr[statename];
     if (!st) continue;
+    if (/^\d{5}$/.test(code)) counties[code] = [st, county.trim()];
     if (!geo.pdp.has(pdpRegion)) geo.pdp.set(pdpRegion, new Set());
     geo.pdp.get(pdpRegion).add(st);
     if (!geo.ma.has(maRegion)) geo.ma.set(maRegion, new Set());
@@ -72,7 +75,7 @@ export async function buildPartD() {
   }
   const formularyIds = new Map(); // formulary id -> index
   for await (const f of rows(findZip('plan information'))) {
-    const [contract, plan, segment, contractName, planName, formulary, premium, deductible, maRegion, pdpRegion, state, , snp, suppressed] = f;
+    const [contract, plan, segment, contractName, planName, formulary, premium, deductible, maRegion, pdpRegion, state, countyCode, snp, suppressed] = f;
     if (suppressed === 'Y') continue;
     const id = `${contract}-${plan}-${segment}`;
     if (!formularyIds.has(formulary)) formularyIds.set(formulary, formularyIds.size);
@@ -81,6 +84,8 @@ export async function buildPartD() {
       planStates.set(id, new Set());
     }
     const sts = planStates.get(id);
+    // Local Medicare Advantage plans (H) are offered county by county; regional PPOs (R) and drug plans (S) region-wide.
+    if (contract[0] === 'H' && /^\d{5}$/.test(countyCode.trim())) (plans.get(id).c ||= new Set()).add(countyCode.trim());
     if (contract[0] === 'H' && state.trim()) sts.add(state.trim());
     else if (contract[0] === 'S') for (const s of geo.pdp.get(pdpRegion.trim()) || []) sts.add(s);
     else if (contract[0] === 'R') for (const s of geo.ma.get(maRegion.trim()) || []) sts.add(s);
@@ -200,8 +205,9 @@ export async function buildPartD() {
     },
     formularies: [...formularyIds.keys()],
     products,
-    plans: Object.fromEntries([...plans].map(([id, p]) => [id, p])),
+    plans: Object.fromEntries([...plans].map(([id, p]) => [id, p.c ? { ...p, c: [...p.c].sort() } : p])),
     byState,
+    counties,
   };
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(OUT, JSON.stringify(out));

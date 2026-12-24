@@ -115,7 +115,7 @@ export function trend(pts, { asOf, brand = false, newSince = null, cutoff = null
 
   const nowV = med(values.slice(-TREND.SMOOTH));
   const startV = med(values.slice(0, TREND.SMOOTH));
-  const sinceText = isNew ? `since ${newSince ? `it was ${firstText}` : firstText}` : `since ${monthYear(first)}`;
+  const sinceText = isNew ? (newSince ? `since it was first priced as a new ${what} in ${monthYear(newSince)}` : `since ${firstText}`) : `since ${monthYear(first)}`;
   const r = nowV / startV;
   const longSame = Math.abs(r - 1) < TREND.CHANGE;
   const steady = (xs) => quantile(xs, 0.9) / quantile(xs, 0.1) <= TREND.STEADY;

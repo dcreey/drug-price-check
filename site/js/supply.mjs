@@ -35,7 +35,7 @@ export function supplyAdvice(rows) {
   const r90 = rows.find((r) => r.days === 90);
   const out = [];
   if (clearly(m30, r90.cashMonth)) {
-    out.push({ key: '90', perMonth: r90.cashMonth, saves: r2(m30 - r90.cashMonth), text: `A 90-day fill could cost about ${money(r90.cashMonth)} a month instead of ${money(m30)}: the fill fee is paid once, not three times. Ask your doctor for a 90-day prescription.` });
+    out.push({ key: '90', perMonth: r90.cashMonth, saves: r2(m30 - r90.cashMonth), text: `If you take it every day, a 90-day fill could cost about ${money(r90.cashMonth)} a month instead of ${money(m30)}: the fill fee is paid once, not three times. Ask your doctor for a 90-day prescription.` });
   }
   const c30 = rows.find((r) => r.days === 30).costPlusMonth;
   if (clearly(c30, r90.costPlusMonth)) {

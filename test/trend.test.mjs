@@ -102,7 +102,7 @@ test('too little history: says when it was first priced, and names a new generic
 test('history that starts after the window: the period is "since first priced", not the window', () => {
   const v = ramp(60, 1, 0.5);
   assert.match(t(v).text, /^Price to pharmacies: down 45% since first priced Nov 2025/);
-  assert.match(t(v, { newSince: '2025-11-05' }).text, /since it was new generic, first priced Nov 2025/);
+  assert.match(t(v, { newSince: '2025-11-05' }).text, /since it was first priced as a new generic in Nov 2025/);
 });
 
 test('brand prices say they are invoice prices before confidential rebates', () => {

@@ -42,8 +42,9 @@ export function loadHistory(slug) {
   if (!histories.has(slug)) histories.set(slug, getJson(`/data/h/${encodeURIComponent(slug)}.json`).catch(() => null));
   return histories.get(slug);
 }
+/** A state's Medicare plans: { plans: [...], counties: { code: name } }. */
 export function loadPlans(st) {
-  if (!plans.has(st)) plans.set(st, getJson(`/data/plans/${st}.json`));
+  if (!plans.has(st)) plans.set(st, getJson(`/data/plans/${st}.json`).then((x) => (Array.isArray(x) ? { plans: x, counties: {} } : x)));
   return plans.get(st);
 }
 

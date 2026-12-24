@@ -10,7 +10,7 @@
 //   2. Initial coverage: the tier's copay, or its coinsurance times the plan's price (within the plan's min/max).
 //   3. Out-of-pocket cap: once what the person paid for covered drugs reaches the year's cap (PART_D), the rest of
 //      the year costs nothing. Premiums and drugs the plan doesn't cover don't count toward it.
-// Plus 12 months of premium. A drug that isn't on a plan's list is counted at its cash price (the cost-based cash
+// Covered insulin costs at most $35 a month, with no deductible. Plus 12 months of premium. A drug that isn't on a plan's list is counted at its cash price (the cost-based cash
 // price where NADAC prices it, else what plans pay), outside the plan, and the plan is flagged.
 // It's an estimate: plans' own prices differ from the median used here, Extra Help isn't modeled, and pharmacies,
 // mail order and 90-day fills change the numbers.
@@ -46,11 +46,20 @@ export function onPlan(plan, drug) {
   const c = plan.cost && plan.cost[tier] && plan.cost[tier]['30'];
   const row = c ? rowObj(c.pref || c.std) : null;
   const flags = d.flags ? +d.flags[plan.f] || 0 : 0;
-  return { tier, covered: true, row, ded: !!(c && c.ded), planPrice, cash, flags };
+  return { tier, covered: true, row, ded: !!(c && c.ded), planPrice, cash, flags, insulin: INSULIN.test(drug.name || '') };
 }
+
+/** Covered insulin: at most $35 for a month's supply, and no deductible (Inflation Reduction Act, Part D). */
+export const INSULIN = /\binsulin\b/i;
+export const INSULIN_CAP = 35;
 
 /** What one fill costs the person, given the deductible still to pay. Returns { pay, dedUsed } or null if unknown. */
 export function fillCost(o, dedLeft) {
+  if (o.insulin) {
+    const share = o.row ? (o.row.type === 1 ? o.row.amt : memberCost(o.row, o.planPrice)) : null;
+    const pay = Math.min(share == null ? INSULIN_CAP : share, INSULIN_CAP, o.planPrice == null ? Infinity : o.planPrice);
+    return { pay, dedUsed: 0 };
+  }
   if (o.planPrice == null && (!o.row || o.row.type !== 1)) return null;
   let dedUsed = 0;
   let pay = 0;
@@ -112,12 +121,13 @@ export const planType = (id) => (/^S/.test(id) ? 'pdp' : 'ma');
 
 /**
  * Rank plans for a drug list: cheapest estimated year first; plans that cover every drug before those that don't,
- * when their totals tie. opts: { year, type: 'all' | 'pdp' | 'ma', snp: false }.
+ * when their totals tie. opts: { year, type: 'all' | 'pdp' | 'ma', snp: false, county: county code }. A local
+ * Medicare Advantage plan (one with a county list, c) is kept only if it's offered in the county.
  */
-export function rankPlans(plans, drugs, { year, type = 'all', snp = false } = {}) {
+export function rankPlans(plans, drugs, { year, type = 'all', snp = false, county = '' } = {}) {
   const rules = PART_D[year] || PART_D[2026];
   return plans
-    .filter((p) => (type === 'all' || planType(p.id) === type) && (snp || !p.snp))
+    .filter((p) => (type === 'all' || planType(p.id) === type) && (snp || !p.snp) && (!county || !p.c || p.c.includes(county)))
     .map((p) => ({ plan: p, ...yearCost(p, drugs, rules) }))
     .sort((a, b) => a.total - b.total || a.notCovered.length - b.notCovered.length || a.plan.name.localeCompare(b.plan.name));
 }
