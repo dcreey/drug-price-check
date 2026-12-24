@@ -125,3 +125,25 @@ details.mini summary { font-weight: 400; font-size: .85rem; }
 details.save { border-top: 0; padding-top: 0; margin-top: 0; }
 details.save summary { font-size: .88rem; }
 details.save ul { padding-left: 1.1rem; margin: .3rem 0; }
+
+/* Medicare plans for your drugs */
+.plans-page h1 { font-size: 1.3rem; margin: 0 0 .2rem; line-height: 1.25; }
+.plans-page .sub { color: var(--muted); font-size: .9rem; margin: 0 0 .5rem; }
+.results.compact li { margin: 0; }
+.results .pick { display: block; width: 100%; text-align: left; font: inherit; font-size: .92rem; padding: .45rem .6rem; margin: .2rem 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--ink); cursor: pointer; }
+.results .pick:hover, .results .pick:focus { border-color: var(--accent); background: var(--accent-bg); }
+.mydrugs { list-style: none; padding: 0; margin: .3rem 0; }
+.mydrugs li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; padding: .4rem 0; border-bottom: 1px solid var(--line); }
+.mydrugs .dname { flex: 1 1 100%; font-weight: 600; font-size: .95rem; }
+.mydrugs select { flex: 1 1 8rem; width: auto; padding: .35rem .4rem; }
+.mydrugs .dqty { display: flex; align-items: center; gap: .3rem; font-size: .85rem; color: var(--muted); flex: 1 1 10rem; }
+.mydrugs .dqty input { width: 5rem; padding: .35rem .4rem; }
+.mydrugs .remove { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: .2rem .55rem; cursor: pointer; color: var(--muted); }
+.ranked { padding-left: 1.4rem; margin: .4rem 0; }
+.ranked li { padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.ranked .r-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .6rem; }
+.ranked .r-name { font-weight: 600; }
+.ranked .r-price { font-weight: 700; color: var(--accent); white-space: nowrap; }
+.ranked .r-sub { color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
+.ranked .r-warn { color: var(--warn); font-size: .85rem; }
+.notes p { margin: .4rem 0; }

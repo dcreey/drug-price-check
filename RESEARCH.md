@@ -70,7 +70,7 @@ Research for the Drug Price Check proof of concept, done on 2026-12-22 and 23. E
   - When a copay is more than what the plan pays the pharmacy, the PBM can keep the difference. Many states have restricted this.
   - Two federal laws signed in October 2018 ended pharmacy "gag clauses": the Patient Right to Know Drug Prices Act (commercial plans) and the Know the Lowest Price Act (Medicare). Pharmacists may tell patients when cash is cheaper. The site tells people to ask.
 - **Cash doesn't count.** A purchase outside the plan usually doesn't count toward the deductible or out-of-pocket maximum.
-  - For Medicare the yearly out-of-pocket threshold is $2,100 in 2026 and $2,400 in 2027, and the standard deductible is $615 in 2026 and $700 in 2027. These figures come from secondary sources citing CMS's April 2026 announcement; the CMS text itself wasn't retrieved.
+  - For Medicare the yearly out-of-pocket threshold is $2,100 in 2026 and $2,400 in 2027, and the standard deductible is $615 in 2026 and $700 in 2027. CMS states them in the Final CY 2026 Part D Redesign Program Instructions and the CY 2027 Rate Announcement (Table V-2); see SOURCES.md.
   - Medicare members can sometimes submit a receipt so the purchase counts, so the site says "usually" and "ask your plan".
 - **Dispensing fees.**
   - Medicaid fee-for-service pays a "professional dispensing fee" meant to cover the cost of filling a prescription. The medicaid.gov table for the quarter ending September 2026 lists, for example, Alabama $10.64 and Alaska $11.80 (in-state, on the road system).

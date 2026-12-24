@@ -262,7 +262,7 @@ export async function build() {
   }
 
   writeFileSync(join(OUT, 'index.json'), JSON.stringify({ v: 2, products: index, groups }));
-  const urls = [[`${SITE}/`, nadac.asOf], ...groupList.map((g) => [`${SITE}/drug/?drug=${g.slug}`, g.members.map((m) => m.lastmod).filter(Boolean).sort().pop() || nadac.asOf])];
+  const urls = [[`${SITE}/`, nadac.asOf], [`${SITE}/plans/`, partdDate || nadac.asOf], ...groupList.map((g) => [`${SITE}/drug/?drug=${g.slug}`, g.members.map((m) => m.lastmod).filter(Boolean).sort().pop() || nadac.asOf])];
   writeFileSync(join(OUT, '..', 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     + urls.map(([u, d]) => `<url><loc>${u.replace(/&/g, '&amp;')}</loc><lastmod>${d}</lastmod></url>`).join('\n') + '\n</urlset>\n');
   const meta = {

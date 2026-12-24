@@ -2,7 +2,7 @@
 
 > What a U.S. prescription drug should cost, from public prices, and whether a copay is more than paying cash. A Useful AI Lab project: https://usefulailab.org/projects/drug-price-check. Source: https://github.com/dcreey/drug-price-check
 
-Each drug (one ingredient or combination in one form, such as "Atorvastatin oral tablet") has a page at https://drug-prices.usefulailab.org/drug/?drug=<slug>&strength=<RxNorm id>&days=<30|90>&qty=<amount>; [the sitemap](https://drug-prices.usefulailab.org/sitemap.xml) lists every drug, with `lastmod` set to the date its prices last changed (NADAC or the Medicare file). A search is https://drug-prices.usefulailab.org/?q=<words>. Prices are estimates, not medical advice.
+Each drug (one ingredient or combination in one form, such as "Atorvastatin oral tablet") has a page at https://drug-prices.usefulailab.org/drug/?drug=<slug>&strength=<RxNorm id>&days=<30|90>&qty=<amount>; [the sitemap](https://drug-prices.usefulailab.org/sitemap.xml) lists every drug, with `lastmod` set to the date its prices last changed (NADAC or the Medicare file). A search is https://drug-prices.usefulailab.org/?q=<words>. Medicare plans ranked for a person's own drug list: https://drug-prices.usefulailab.org/plans/?state=<ST> (the drug list is typed into the page, never put in the address). Prices are estimates, not medical advice.
 
 ## Data
 
@@ -22,4 +22,5 @@ The data is plain JSON, rebuilt weekly from public sources.
 - Brand-name prices are before the confidential rebates drug makers pay insurers.
 - Cost per month by supply: for 30, 60 and 90 days, (NADAC × quantity + fee) × 30 / days, for the cost-based cash price and the Cost Plus formula; a 90-day fill is called clearly cheaper when it saves at least 20% and $3 a month.
 - Ways to pay less: the same daily amount as two tablets of half the strength, or the capsule instead of the tablet (or the reverse), when it saves at least 30% and $5 a month of cost-based cash price; immediate release for an extended-release drug only as "ask your doctor; dosing differs". Never tablet splitting (the data doesn't say which tablets are scored).
+- Medicare plan comparison: 12 monthly 30-day retail fills of each drug: the plan's deductible on tiers where it applies (full plan price), then the tier's copay or coinsurance (on the median plan price), until covered out-of-pocket spending reaches the yearly cap ($2,100 in 2026, $2,400 in 2027, CMS); plus 12 months of premium; drugs not on a plan's list at cash price, outside the cap. Extra Help isn't modeled.
 - Price trend: medians of several weeks compared (now vs the start, and vs 6 months ago; ±20% or more counts as a change); a rise to 1.75× or more within the year that holds is called a jump, with the note that jumps sometimes mean a shortage. Deeper NADAC analysis: https://46brooklyn.com/nadac

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Compare Medicare drug plans for your drugs: Drug Price Check</title>
+<meta name="description" content="List your drugs and your state, and see your state's Medicare drug plans ranked by estimated cost for the year: premiums, deductible, copays and the out-of-pocket cap. Free, from Medicare's public plan files; your drug list never leaves your browser.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:,">
+</head>
+<body class="plans-page">
+<header class="top slim">
+  <div class="wrap bar">
+    <a href="/" class="site">Drug Price Check</a>
+    <a href="/" class="back">Search drugs</a>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <h1>Compare Medicare drug plans for your drugs</h1>
+  <p class="sub">An estimate of what each plan in your state would cost you for a year: premiums, the deductible, copays or coinsurance, and the yearly out-of-pocket cap. Your drug list stays on this page: it isn’t saved, sent or put in the address.</p>
+  <div id="plans"><p class="status" role="status">Loading…</p></div>
+  <noscript><p class="warn">This page needs JavaScript to read the plan files. Nothing you type is sent anywhere.</p></noscript>
+</main>
+
+<footer class="wrap foot">
+  <p>Estimates from Medicare’s public plan files; not advice, and not yet reviewed by a pharmacist. A free, open-source <a href="https://usefulailab.org/projects/drug-price-check">Useful AI Lab</a> project.</p>
+</footer>
+<script type="module" src="/js/plans.mjs"></script>
+</body>
+</html>

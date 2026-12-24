@@ -58,3 +58,17 @@ These are calls I would normally have asked the owner about. Each one says what 
     - **What the rule means in practice:** under this model a 90-day fill always saves $7.33 a month, so the rule is really "the drug costs under about $26 a month".
     - **Cost Plus vs the cash price:** Cost Plus-style is almost never below the cost-based cash price, because its markup and fees are about the fill fee. So the page compares mail order only with mail order.
     - **Medicare plan prices aren't included:** plans set their own 90-day cost sharing, which the plan lookup shows.
+28. **Medicare plans ranked for your own drug list (December 2026).** `/plans/?state=OH`: pick a state, add drugs (strength and amount per 30 days), and every plan in the state's file is ranked by estimated cost for the year (`site/js/medicare.mjs`).
+    - **What the year includes:** 12 monthly 30-day retail fills of each drug, at preferred cost sharing where the plan has it. The plan's deductible applies on the tiers where it does, at the full plan price. Then the tier's copay or coinsurance, with coinsurance taken on the median of what plans pay. Covered spending stops at the yearly cap, $2,100 in 2026 (CMS; $2,400 in 2027, chosen by the plan year of the Part D file). Add 12 months of premium.
+    - **Drugs a plan doesn't list:** they count at their cash price, outside the cap, and are named.
+    - **Restrictions:** prior authorization, quantity limits and step therapy are named per drug.
+    - **Which plans:** special needs plans are left out unless ticked. You can filter to drug plans (PDP) or Medicare Advantage.
+    - **No new data:** it uses the per-state plan files and the drug details the site already has. Nothing is added to the data size.
+    - **The drug list is not in the address**, as the brief defaulted. A list of someone's medicines is health information, and addresses end up in history, bookmarks, shared links and server logs. The state is a selection and goes in the address, as on the drug page. The list isn't saved either (DECISIONS 14), so a reload starts over. Putting it in the address would be a one-line change if the owner wants shareable lists.
+    - **Limits, said on the page:**
+      - It's an estimate. Plans' own prices differ from the median, and mail order and 90-day fills aren't modeled.
+      - Extra Help isn't modeled; the page links to SSA's Extra Help page.
+      - The premium is the one in Medicare's plan file. A Medicare Advantage plan's medical premium may differ. Some files list $0, for example Humana Basic Rx in Ohio; check before relying on it.
+      - Each drug is assumed to be filled every month all year.
+      - The page links to Medicare Plan Finder to check and enroll.
+    - **Plan year:** the plan files are for 2026. The 2027 files (expected around January 2027) will switch the cap to $2,400 on their own.

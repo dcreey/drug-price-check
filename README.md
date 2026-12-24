@@ -9,6 +9,8 @@ People often pay more for a prescription with their insurance than they would pa
 - **A low-markup mail-order price:** using Cost Plus Drugs' published formula.
 - **What Medicare drug plans pay pharmacies for it:** the spread across every plan. Anyone on Medicare can also pick their own plan and see the drug's tier and copay.
 
+On Medicare? **Compare plans for your drugs** (`/plans/`): pick your state and add your drugs, and the page ranks every drug plan in the state by estimated cost for the year. The estimate covers the premium, the deductible, each drug's copay or coinsurance and the yearly out-of-pocket cap. Your drug list stays in the page.
+
 Search by name ("atorvastatin", "Lipitor 40", "metformin ER"): each drug appears once, with its price for a 30-day supply at its usual strength. Its page has the strengths and supply as selectors and shows every price on one screen. A one-line price trend with a small chart shows how the price to pharmacies has moved over about 3 years, and says when a jump like this sometimes means a shortage. Type in the copay your pharmacy quoted, and the site tells you whether paying cash could be cheaper. A "Copy for AI" button takes what's on screen to your own AI chat. **It works best for generic drugs.** For brand-name drugs the real price is hidden by confidential rebates, and the site says so. The copay you type never leaves your browser.
 
 Project page (plain-words description and the "Check it with AI" prompt): **https://usefulailab.org/projects/drug-price-check**
@@ -55,6 +57,7 @@ node pipeline/validate.mjs         # the same data check the weekly job uses
 | `site/js/trend.mjs` | The price-trend line and sparkline on a drug's page ("Price to pharmacies: down 30% since Oct 2023, steady for 6 months"). The wording rules are at the top of the file and tested in `test/trend.test.mjs`. |
 | `site/js/forms.mjs` | "Ways to pay less": the same daily amount clearly cheaper as two lower-strength tablets or the other form, or (ask your doctor) immediate release. Never tablet splitting. Rules in DECISIONS 26. |
 | `site/js/supply.mjs` | Cost per month of a 30-, 60- and 90-day fill (cost-based cash and the Cost Plus formula), and when a 90-day fill is clearly cheaper (DECISIONS 27). |
+| `site/js/medicare.mjs`, `site/js/plans.mjs` | The plan comparison (`/plans/?state=OH`): a year of 30-day fills through the deductible, copays or coinsurance and the out-of-pocket cap, plus premiums, for each plan in the state's file. The drug list is never in the address (DECISIONS 28). |
 | `site/js/app.mjs`, `site/js/drug.mjs` | The search page (`/?q=...`) and the drug page (`/drug/?drug=...&strength=...&days=...&qty=...`). Searches and selections live in the address, so reload, back and shared links show the same thing; the copay never does. They load data only from this site and send nothing anywhere. `ui.mjs` holds what both share, `share.mjs` the "Copy for AI" text and links. |
 | `.github/workflows/update.yml` | Every Thursday: fetch, build, test, check, and open the "Weekly drug prices" pull request. Nothing goes live until a person merges it. |
 

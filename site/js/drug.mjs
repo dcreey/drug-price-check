@@ -325,6 +325,7 @@ function medicareBox() {
     h('summary', {}, 'On Medicare? Your plan’s tier and copay'),
     h('div', { class: 'fill' }, h('div', {}, h('label', { for: 'plan-state' }, 'State'), sel), h('div', { class: 'grow' }, h('label', { for: 'plan-filter' }, 'Plan'), filter, planSel)),
     h('div', { id: 'plan-result', role: 'status', 'aria-live': 'polite' }),
+    h('p', { class: 'small' }, h('a', { href: `/plans/${state.planState ? `?state=${state.planState}` : ''}` }, 'Compare every plan in your state for all your drugs'), '.'),
     h('p', { class: 'small' }, `Medicare’s public plan files (${state.meta.sources.partd.period}, plan year 2026; 2027 plans expected around January 20, 2027). Initial coverage phase only; Extra Help lowers these amounts. Your state and plan are kept in the page address so a reload or shared link keeps them; nothing is sent anywhere.`));
 }
 

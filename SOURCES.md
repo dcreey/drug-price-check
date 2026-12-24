@@ -21,13 +21,14 @@ Every source is public and free, and none needs an account or key. Raw downloads
 | Cost Plus Drugs formula: cost + 15% + $5 pharmacy fee + $5.25 shipping | Cost Plus Drugs FAQ as quoted in search results (https://costplusdrugs.com/faq/ returns 403 to scripts); NerdWallet, "Can Cost Plus Drugs Save Medicare Members Money?" (https://www.nerdwallet.com/article/insurance/medicare/cost-plus-drugs-medicare). The fee amounts conflict between sources; a person must check them on costplusdrugs.com |
 | Transparency in Coverage final rule doesn't implement the Rx file | 91 FR 63748, 2026-10-06 (https://www.federalregister.gov/documents/2026/10/06/2026-20447/transparency-in-coverage ; full text via the Federal Register API) |
 | Rx file schedule: schema around 2027-05-28, publishing by 2027-12-31, monthly | FAQs about ACA Implementation Part 76, 2026-11-17 (https://www.dol.gov/agencies/ebsa/about-ebsa/our-activities/resource-center/faqs/aca-part-76) |
-| Part D out-of-pocket threshold $2,100 (2026) and $2,400 (2027); deductible $615 and $700 | Secondary sources citing CMS (Humana, UnitedHealthcare and Kiplinger pages on 2027 Part D changes). The CMS announcement wasn't retrieved; check https://www.cms.gov before release |
+| Part D out-of-pocket threshold $2,100 (2026) and $2,400 (2027); deductible $615 and $700 | CMS: Final CY 2026 Part D Redesign Program Instructions (https://www.cms.gov/files/document/finalcalendaryear2026partdredesignprograminstructionsg.pdf; fact sheet https://www.cms.gov/newsroom/fact-sheets/final-cy-2026-part-d-redesign-program-instructions) for 2026; CY 2027 Rate Announcement, Table V-2 (https://www.cms.gov/files/document/2027-announcement.pdf) for 2027. Found through a web search of cms.gov on 2026-12-23 (the search summary quoted both; the PDFs weren't read in full). Used in `PART_D`, `site/js/medicare.mjs` |
 | Gag-clause bans: Patient Right to Know Drug Prices Act and Know the Lowest Price Act (October 2018) | Public Laws 115-263 and 115-262 (general knowledge; check the citation) |
 | How discount cards are paid; GoodRx fees about 14.4%; "79% off U&C" | Drug Channels, "How GoodRx's rapid growth creates..." (https://www.drugchannels.net/2021/03/how-goodrxs-rapid-growth-creates.html); Ohio State College of Pharmacy, "Prescription discount cards: who do they benefit?" (https://pharmacy.osu.edu/news/prescription-discount-cards-who-do-they-benefit-who-do-they-hurt) |
 
 ## Links on the page (no data taken)
 
 - https://costplusdrugs.com/ (to check a real Cost Plus price)
+- https://www.medicare.gov/plan-compare/ (Medicare Plan Finder, to check and enroll) and https://www.ssa.gov/medicare/part-d-extra-help (Extra Help), on the plan comparison page
 - https://46brooklyn.com/nadac (46brooklyn Research's free NADAC dashboard, linked as "Deeper analysis" next to the price trend; a plain link, nothing embedded)
 - https://data.medicaid.gov/, the data.cms.gov Part D dataset page, and https://www.nlm.nih.gov/research/umls/rxnorm/ (credits)
 - https://usefulailab.org/projects/drug-price-check
