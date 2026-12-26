@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   test:
-    name: 'Scripts parse, tests pass, data checks out'
+    name: 'Unit tests'
     runs-on: 'ubuntu-latest'
     timeout-minutes: 10
     steps:
