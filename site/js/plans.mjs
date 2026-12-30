@@ -2,7 +2,8 @@
 // The state and county (selections, like the state and plan on the drug page) go in the address; the drug list does not (DECISIONS 28): it
 // lives in this page's memory only, is never saved or sent, and is gone on reload. The math is in medicare.mjs.
 import { searchDrugs, defaultQuantity, unitLabel, money } from './core.mjs';
-import { $, h, loadCatalog, loadMeta, loadProduct, loadPlans } from './ui.mjs';
+import { $, h, loadCatalog, loadMeta, loadProduct, loadPlans, staleWarnings } from './ui.mjs';
+import { nadacWhen, partdWhen } from './dates.mjs';
 import { rankPlans, planYear, PART_D } from './medicare.mjs';
 
 const FINDER = 'https://www.medicare.gov/plan-compare/';
@@ -54,6 +55,7 @@ function render() {
   snp.addEventListener('change', () => { state.snp = snp.checked; rank(); });
 
   $('#plans').replaceChildren(
+    ...staleWarnings(state.meta),
     h('div', { class: 'fill' },
       h('div', {}, h('label', { for: 'st' }, 'State'), stSel),
       h('div', {}, h('label', { for: 'county' }, 'County'), coSel),
@@ -113,7 +115,7 @@ async function rank() {
   const out = $('#ranked');
   const year = planYear(state.meta.sources.partd.period);
   const rules = PART_D[year] || PART_D[2026];
-  $('#how').textContent = `How it’s worked out: one 30-day fill of each drug a month at a retail pharmacy (preferred cost sharing where the plan has it), 12 months of premium, the plan’s deductible on the tiers where it applies, then its copay or coinsurance (coinsurance on the middle of what plans pay), until what you’ve paid for covered drugs reaches the ${year} cap of ${money(rules.cap)}. A drug a plan doesn’t list counts at its cash price, outside the cap. Premiums are those in Medicare’s plan files (${state.meta.sources.partd.period}, plan year ${year}); a Medicare Advantage plan’s medical premium may differ.`;
+  $('#how').textContent = `How it’s worked out: one 30-day fill of each drug a month at a retail pharmacy (preferred cost sharing where the plan has it), 12 months of premium, the plan’s deductible on the tiers where it applies, then its copay or coinsurance (coinsurance on the middle of what plans pay), until what you’ve paid for covered drugs reaches the ${year} cap of ${money(rules.cap)}. A drug a plan doesn’t list counts at its cash price, outside the cap. Premiums are those in Medicare’s plan files (${partdWhen(state.meta.sources)}, plan year ${year}); a Medicare Advantage plan’s medical premium may differ.`;
   if (!state.st) { out.replaceChildren(h('p', { class: 'note' }, 'Choose your state and county, and add your drugs.')); return; }
   const data = state.plans || (state.plans = await loadPlans(state.st));
   if (!state.county && Object.keys(data.counties || {}).length) { out.replaceChildren(h('p', { class: 'note' }, 'Choose your county: Medicare Advantage plans are offered county by county.')); return; }
@@ -126,7 +128,7 @@ async function rank() {
   const shown = state.all ? ranked : ranked.slice(0, SHOW);
   const more = ranked.length > SHOW ? h('button', { type: 'button', class: 'ai-copy', onclick: () => { state.all = !state.all; rank(); } }, state.all ? `Show the ${SHOW} cheapest` : `Show all ${ranked.length} plans`) : null;
   out.replaceChildren(
-    h('p', { class: 'small' }, `${ranked.length} plans in ${state.county ? `${data.counties[state.county]} County, ` : ''}${state.st}, cheapest estimate first, for ${ready.length} drug${ready.length > 1 ? 's' : ''}:`),
+    h('p', { class: 'small' }, `${ranked.length} plans in ${state.county ? `${data.counties[state.county]} County, ` : ''}${state.st}, cheapest estimate first, for ${ready.length} drug${ready.length > 1 ? 's' : ''}. Every plan’s details are from Medicare’s files for ${partdWhen(state.meta.sources)}; cash prices are from NADAC, ${nadacWhen(state.meta.sources)}.`),
     h('ol', { class: 'ranked' }, shown.map((r) => h('li', {},
       h('div', { class: 'r-top' }, h('span', { class: 'r-name' }, `${r.plan.name}`), h('span', { class: 'r-price' }, `about ${money(r.total)} a year`)),
       h('div', { class: 'r-sub' }, `${r.plan.id} · ${r.plan.org} · premiums ${money(r.premiums)} · your drug costs ${money(r.covered + r.uncovered)}${r.capReached ? ` (cap reached in month ${r.capReached})` : ''}${r.plan.deductible ? ` · deductible ${money(r.plan.deductible)}` : ''}`),

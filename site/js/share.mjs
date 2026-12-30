@@ -2,6 +2,7 @@
 // Pure functions (no page access), shared by the page and the tests. Nothing here is sent anywhere by the site:
 // the person copies the text, or opens the AI's own site with a link.
 import { ASSUMPTIONS, money } from './core.mjs';
+import { NO_DATE } from './dates.mjs';
 
 // Link formats checked in December 2026 (same as usefulailab.org). Gemini and Copilot ignore prompts in links.
 export const AI_CHATS = [
@@ -34,14 +35,15 @@ const CLOSING = 'If something isn’t in this data, say so rather than guess. Pr
 
 /**
  * Text for a search: what was searched, the page address, and up to `max` results.
- * results = [{ drug, strength, price, basis }] (already formatted).
+ * results = [{ drug, strength, price, basis, when }] (already formatted; when is the price's date). stale = warnings about old data.
  */
-export function searchText({ query, url, results, total, asOf }, max = 40) {
+export function searchText({ query, url, results, total, stale = [] }, max = 40) {
   const shown = results.slice(0, max);
   const lines = [
-    `Drug Price Check search for “${query}” (${url}): ${total === shown.length ? `${total} drugs` : `the first ${shown.length} of ${total} drugs`}, prices from public data (NADAC, Medicaid’s survey of what pharmacies pay, week of ${asOf}; Medicare Part D plan files).`,
+    `Drug Price Check search for “${query}” (${url}): ${total === shown.length ? `${total} drugs` : `the first ${shown.length} of ${total} drugs`}, prices from public data (NADAC, Medicaid’s survey of what pharmacies pay; Medicare Part D plan files).`,
+    ...stale,
     '',
-    table(['Drug', 'Strength shown', 'Price', 'What the price is'], shown.map((r) => [r.drug, r.strength, r.price, r.basis])),
+    table(['Drug', 'Strength shown', 'Price', 'What the price is', 'Date of the price'], shown.map((r) => [r.drug, r.strength, r.price, r.basis, r.when || NO_DATE])),
     '',
     `Prices are for a 30-day supply of tablets or capsules (one a day) at the strength shown, otherwise per unit. A cost-based cash price is what pharmacies pay (NADAC) plus a ${money(ASSUMPTIONS.dispensingFee)} dispensing fee. Brand-name prices are before the confidential rebates drug makers pay insurers.`,
     '',
@@ -52,14 +54,15 @@ export function searchText({ query, url, results, total, asOf }, max = 40) {
 }
 
 /**
- * Text for a drug page. d = { name, strength, supply, url, prices: [{ name, amount, how, source }], trend, save: [..], costPlus,
+ * Text for a drug page. d = { name, strength, supply, url, prices: [{ name, amount, how, source, when }], stale: [..], trend, save: [..], costPlus,
  * caveats: [..], mine: [..] (the person's numbers, only when they chose to include them) }.
  */
 export function drugText(d) {
   const lines = [
     `Drug Price Check prices for ${d.name}, ${d.strength}, ${d.supply} (${d.url}).`,
+    ...(d.stale || []),
     '',
-    table(['Price', 'Amount', 'How it’s worked out', 'Source and date'], d.prices.map((p) => [p.name, p.amount, p.how, p.source])),
+    table(['Price', 'Amount', 'How it’s worked out', 'Source', 'Date'], d.prices.map((p) => [p.name, p.amount, p.how, p.source, p.when || NO_DATE])),
     '',
   ];
   if (d.trend) lines.push(d.trend);

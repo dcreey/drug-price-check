@@ -74,3 +74,6 @@ These are calls I would normally have asked the owner about. Each one says what 
       - Each drug is assumed to be filled every month all year.
       - The page links to Medicare Plan Finder to check and enroll.
     - **Plan year:** the plan files are for 2026. The 2027 files (expected around January 2027) will switch the cap to $2,400 on their own.
+29. **Every entry shows its date, and old data says so (December 2026).** Lab rules 37 and 38. `site/js/dates.mjs` makes the dates from `meta.json` (`sources.nadac.asOf`, `sources.partd.period`).
+    - **Where:** each search result, each price on a drug's page, and each row of the copied text has its own date, because NADAC and Medicare prices sit side by side. Ranked plans all share one file, so one line above the list has its date. A missing date reads "Not checked yet".
+    - **Warnings:** pharmacy prices more than 14 days old (NADAC is weekly, and a person merges the update within 10 days); Medicare data more than 120 days past the end of its period (CMS's next file, due about 2027-01-20, follows the one ending 2026-09-30); and plans for a year that is over.

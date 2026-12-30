@@ -91,6 +91,7 @@ label.inline input { width: auto; margin-right: .3rem; }
 .lines { list-style: none; padding: 0; margin: .2rem 0 .4rem; border-top: 1px solid var(--line); }
 .lines li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; padding: .3rem 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
 .lines .l-name { flex: 1 1 10rem; }
+.when { white-space: nowrap; font-size: .78rem; font-weight: 400; color: var(--muted); }
 .lines .l-amt { font-weight: 600; white-space: nowrap; }
 .lines .l-link { font-size: .82rem; white-space: nowrap; }
 .warn.slim, .note.slim { padding: .35rem .6rem; font-size: .85rem; margin: .3rem 0; }

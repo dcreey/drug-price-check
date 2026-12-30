@@ -6,8 +6,9 @@ import {
   ASSUMPTIONS, money, defaultQuantity, unitLabel, acquisitionCost, fairCashPrice, costPlusEstimate,
   medicarePlanCost, compareCopay, memberCost, readDrugParams, drugQuery, costPlusLink, costPlusTerm, headlineKind, SUPPLIES,
 } from './core.mjs';
-import { $, h, loadCatalog, loadMeta, loadProduct, loadPlans, loadHistory, fmtDate, renderSources, aiRow } from './ui.mjs';
+import { $, h, loadCatalog, loadMeta, loadProduct, loadPlans, loadHistory, staleWarnings, renderSources, aiRow } from './ui.mjs';
 import { drugText } from './share.mjs';
+import { fmtDate, nadacWhen, partdWhen, staleNotes } from './dates.mjs';
 import { trend, sparkPoints, monthYear } from './trend.mjs';
 import { cheaperForms, SPLIT_NOTE, NO_IR_HINT } from './forms.mjs';
 import { supplyCosts, supplyAdvice, FEE_NOTE } from './supply.mjs';
@@ -124,6 +125,7 @@ function render() {
 
   state.ai ||= aiRow({ build: aiBuild, mineLabel: 'Include my copay and Medicare plan result (off unless you tick it)' });
   $('#drug').replaceChildren(
+    ...staleWarnings(state.meta),
     picks,
     h('div', { id: 'prices' }),
     h('div', { id: 'trend' }),
@@ -165,33 +167,33 @@ function prices() {
   const qty = state.qty;
   const per = (x) => `${money(x, true)} per ${label(1)}`;
   const qtyText = qty ? `${+qty.toFixed(2)} ${label(qty)}` : null;
-  const nadacDate = fmtDate(state.meta.sources.nadac.asOf);
+  const nadac = nadacWhen(state.meta.sources);
   const out = { headline: null, lines: [] };
   if (d.nadac) {
     const p = d.nadac.perUnit;
     const fair = fairCashPrice(p, qty);
     out.headline = {
       key: 'fair', name: 'Cost-based cash price', amount: fair != null ? money(fair) : per(p + 0),
-      how: `NADAC ${per(p)}${qtyText ? ` × ${qtyText}` : ''} + ${money(A.dispensingFee)} dispensing fee`, source: `NADAC, week of ${nadacDate}`, value: fair,
+      how: `NADAC ${per(p)}${qtyText ? ` × ${qtyText}` : ''} + ${money(A.dispensingFee)} dispensing fee`, source: 'NADAC', when: nadac, value: fair,
     };
     const drug = acquisitionCost(p, qty);
-    out.lines.push({ key: 'nadac', name: 'Pharmacies pay', amount: drug != null ? money(drug) : per(p), how: `${per(p)}${qtyText ? ` × ${qtyText}` : ''}${d.nadac.min !== d.nadac.max ? ` (package codes ${money(d.nadac.min, true)}–${money(d.nadac.max, true)}; middle value)` : ''}`, source: `NADAC, week of ${nadacDate}`, value: drug });
+    out.lines.push({ key: 'nadac', name: 'Pharmacies pay', amount: drug != null ? money(drug) : per(p), how: `${per(p)}${qtyText ? ` × ${qtyText}` : ''}${d.nadac.min !== d.nadac.max ? ` (package codes ${money(d.nadac.min, true)}–${money(d.nadac.max, true)}; middle value)` : ''}`, source: 'NADAC', when: nadac, value: drug });
     const cp = costPlusEstimate(p, qty);
-    out.lines.push({ key: 'costplus', name: 'Low-markup mail order', amount: cp ? money(cp.total) : '—', how: cp ? `drug ${money(cp.drug)} + 15% ${money(cp.markup)} + pharmacy fee ${money(cp.pharmacyFee)} + shipping ${money(cp.shipping)}` : 'cost + 15% + pharmacy fee + shipping', source: 'Cost Plus Drugs’ published formula, with NADAC as their cost', value: cp ? cp.total : null });
+    out.lines.push({ key: 'costplus', name: 'Low-markup mail order', amount: cp ? money(cp.total) : '—', how: cp ? `drug ${money(cp.drug)} + 15% ${money(cp.markup)} + pharmacy fee ${money(cp.pharmacyFee)} + shipping ${money(cp.shipping)}` : 'cost + 15% + pharmacy fee + shipping', source: 'Cost Plus Drugs’ published formula, with NADAC as their cost', when: nadac, value: cp ? cp.total : null });
   }
   const pd = d.partd && (d.partd.g || (!d.nadac ? d.partd.b : null));
   const row = pd && (pd[String(state.days)] || pd['30']);
   if (row && row[3] >= 5) {
     const [p10, med, p90, n] = row;
     const total = medicarePlanCost(med, qty);
-    out.lines.push({ key: 'medicare', name: 'Medicare plans pay', amount: total != null ? money(total) : per(med), how: `typical plan ${per(med)} (most ${money(p10, true)}–${money(p90, true)}; ${n.toLocaleString()} plans)${qty ? ` × ${qtyText} + about ${money(A.partDDispensingFee)} fee` : ''}`, source: `Medicare Part D plan files, ${state.meta.sources.partd ? state.meta.sources.partd.period : ''}`, value: total });
+    out.lines.push({ key: 'medicare', name: 'Medicare plans pay', amount: total != null ? money(total) : per(med), how: `typical plan ${per(med)} (most ${money(p10, true)}–${money(p90, true)}; ${n.toLocaleString()} plans)${qty ? ` × ${qtyText} + about ${money(A.partDDispensingFee)} fee` : ''}`, source: 'Medicare Part D plan files', when: partdWhen(state.meta.sources), value: total });
   }
   // Brand rows, cheapest first: the cheapest on the page, the others in the details and the copied text.
   out.more = [];
   if (d.brandNadac) {
     d.brandNadac.forEach((b, i) => {
       const tot = acquisitionCost(b.perUnit, qty);
-      (i ? out.more : out.lines).push({ key: 'brand', name: `${b.name} (brand, before rebates)`, amount: tot != null ? money(tot) : per(b.perUnit), how: `${per(b.perUnit)}${qtyText ? ` × ${qtyText}` : ''}`, source: `NADAC, week of ${nadacDate}`, value: tot });
+      (i ? out.more : out.lines).push({ key: 'brand', name: `${b.name} (brand, before rebates)`, amount: tot != null ? money(tot) : per(b.perUnit), how: `${per(b.perUnit)}${qtyText ? ` × ${qtyText}` : ''}`, source: 'NADAC', when: nadac, value: tot });
     });
   }
   // The same lead price as the search result (headlineKind): generic, else brand, else Medicare.
@@ -216,13 +218,13 @@ function renderPrices() {
     const hl = pr.headline;
     kids.push(h('div', { class: 'headline' },
       h('p', { class: 'amount' }, hl.amount),
-      h('p', { class: 'what' }, h('strong', {}, hl.name), state.qty ? ` for ${+state.qty.toFixed(2)} ${label(state.qty)}` : '', hl.key === 'fair' ? ' (pharmacy cost + fill fee)' : '')));
+      h('p', { class: 'what' }, h('strong', {}, hl.name), state.qty ? ` for ${+state.qty.toFixed(2)} ${label(state.qty)}` : '', hl.key === 'fair' ? ' (pharmacy cost + fill fee)' : '', ' ', h('span', { class: 'when' }, hl.when))));
   } else kids.push(h('p', { class: 'note' }, 'No public price for this product yet.'));
   if (!state.qty && (d.nadac || d.brandNadac || pr.lines.length)) kids.push(h('p', { class: 'note slim' }, d.unit && d.unit !== 'EA' ? `Priced per ${label(1)}: enter the total on your label${d.unit === 'ML' ? ' (a 5 mL × 100 bottle is 500 mL)' : ' (an inhaler or tube lists its grams)'}.` : `Enter how many ${label(2)} to see prices for your fill.`));
   if (pr.lines.length) {
     const cpl = costPlusLink(costPlusTerm(state.group));
     kids.push(h('ul', { class: 'lines' }, pr.lines.map((l) => h('li', {},
-      h('span', { class: 'l-name' }, l.name), h('span', { class: 'l-amt' }, l.amount),
+      h('span', { class: 'l-name' }, l.name, ' ', h('span', { class: 'when' }, l.when)), h('span', { class: 'l-amt' }, l.amount),
       l.key === 'costplus' ? h('a', { class: 'l-link', href: cpl.href, target: '_blank', rel: 'noopener noreferrer', title: cpl.text }, `Cost Plus: search “${cpl.term}” ↗`) : null))));
   }
   box.replaceChildren(...kids);
@@ -263,7 +265,7 @@ function renderSave() {
       s.advice.map((a) => h('li', {}, a.text)),
       s.forms.map((f) => h('li', {}, f.text, ' ', h('a', { href: link(f.product) }, 'See its prices'), '.')),
       s.forms.length ? h('li', {}, SPLIT_NOTE) : null,
-      h('li', {}, `${FEE_NOTE} Estimates from this week’s NADAC. Don’t change how you take a medicine without your pharmacist or doctor.`))));
+      h('li', {}, `${FEE_NOTE} Estimates from NADAC, ${nadacWhen(state.meta.sources)}. Don’t change how you take a medicine without your pharmacist or doctor.`))));
 }
 
 /** The cash options a copay is compared with, for the current quantity. */
@@ -327,7 +329,7 @@ function medicareBox() {
     h('div', { class: 'fill' }, h('div', {}, h('label', { for: 'plan-state' }, 'State'), sel), h('div', { class: 'grow' }, h('label', { for: 'plan-filter' }, 'Plan'), filter, planSel)),
     h('div', { id: 'plan-result', role: 'status', 'aria-live': 'polite' }),
     h('p', { class: 'small' }, h('a', { href: `/plans/${state.planState ? `?state=${state.planState}` : ''}` }, 'Compare every plan in your state for all your drugs'), '.'),
-    h('p', { class: 'small' }, `Medicare’s public plan files (${state.meta.sources.partd.period}, plan year 2026; 2027 plans expected around January 20, 2027). Initial coverage phase only; Extra Help lowers these amounts. Your state and plan are kept in the page address so a reload or shared link keeps them; nothing is sent anywhere.`));
+    h('p', { class: 'small' }, `Medicare’s public plan files (${partdWhen(state.meta.sources)}, plan year 2026; 2027 plans expected around January 20, 2027). Initial coverage phase only; Extra Help lowers these amounts. Your state and plan are kept in the page address so a reload or shared link keeps them; nothing is sent anywhere.`));
 }
 
 async function renderPlan() {
@@ -390,7 +392,7 @@ function renderExplain(pr) {
   box.replaceChildren(h('details', { class: 'explain' },
     h('summary', {}, 'How these prices are worked out'),
     h('ul', { class: 'small' },
-      all.map((p) => h('li', {}, h('strong', {}, `${p.name}: `), `${p.how}. ${p.source}.`)),
+      all.map((p) => h('li', {}, h('strong', {}, `${p.name}: `), `${p.how}. ${p.source}, ${p.when}.`)),
       h('li', {}, 'NADAC is Medicaid’s weekly survey of the invoice prices retail pharmacies pay; it leaves out off-invoice discounts. Many pharmacies charge more as their “usual” cash price; discount cards and $4 lists can be lower.'),
       h('li', {}, `Cost Plus-style: an estimate with their published formula (their own cost, often lower, isn’t public). They may not carry this drug. Their search has no address of its own, so the link opens it and you type “${costPlusTerm(state.group)}”.`),
       h('li', {}, 'Medicare plans: the middle of what each plan says it pays in-area retail pharmacies, before manufacturer rebates. Not what a member pays.'),
@@ -413,7 +415,7 @@ function aiBuild(includeMine) {
       const v = verdict();
       mine.push(`My copay for this fill: ${money(state.copay)}.${v && v.strong ? ` The site says: ${v.strong}${v.text}` : ''}`);
     }
-    if (state.planResult) mine.push(`My Medicare plan: ${state.planResult}`);
+    if (state.planResult) mine.push(`My Medicare plan (Medicare’s plan files, ${partdWhen(state.meta.sources)}): ${state.planResult}`);
   }
   const cpl = costPlusLink(costPlusTerm(state.group));
   const caveats = [
@@ -427,9 +429,10 @@ function aiBuild(includeMine) {
       strength: state.product.strength || state.product.name,
       supply: `${state.days}-day supply, ${qtyText}`,
       url: location.href,
-      prices: all.map((p) => ({ name: p.name, amount: p.amount, how: p.how, source: p.source })),
+      prices: all.map((p) => ({ name: p.name, amount: p.amount, how: p.how, source: p.source, when: p.when })),
+      stale: staleNotes(state.meta.sources),
       costPlus: `${cpl.text} at ${cpl.href}`,
-      save: (() => { const s = savings(); return s.supply ? [`Cost per month, cost-based cash: ${perMonthText(s.supply, 'cashMonth')}; Cost Plus-style mail order: ${perMonthText(s.supply, 'costPlusMonth')}.`, ...s.all.map((f) => f.text)] : []; })(),
+      save: (() => { const s = savings(); return s.supply ? [`From NADAC, ${nadacWhen(state.meta.sources)}. Cost per month, cost-based cash: ${perMonthText(s.supply, 'cashMonth')}; Cost Plus-style mail order: ${perMonthText(s.supply, 'costPlusMonth')}.`, ...s.all.map((f) => f.text)] : []; })(),
       trend: state.trend ? `${state.trend.text} (Weekly NADAC history, ${state.trend.from} to ${state.trend.to}. Deeper analysis: ${DEEPER.text}, ${DEEPER.href}.)` : null,
       caveats,
       mine,

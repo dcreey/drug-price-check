@@ -2,6 +2,7 @@
 // site's own /data folder; nothing is sent anywhere.
 import { parseIndex, shardOf } from './core.mjs';
 import { aiLinks } from './share.mjs';
+import { nadacWhen, partdWhen, staleNotes, fmtDate } from './dates.mjs';
 
 export const $ = (sel) => document.querySelector(sel);
 
@@ -48,17 +49,14 @@ export function loadPlans(st) {
   return plans.get(st);
 }
 
-export function fmtDate(iso) {
-  if (!iso) return '';
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-}
+/** The warnings for data older than its refresh schedule, as paragraphs (none while it's current). */
+export const staleWarnings = (m) => staleNotes(m.sources).map((t) => h('p', { class: 'warn slim' }, t));
 
 export function renderSources(el, m) {
   const s = m.sources;
   el.replaceChildren(...[
-    'Sources: ', h('a', { href: 'https://data.medicaid.gov/', rel: 'noopener noreferrer' }, 'NADAC'), ` (week of ${fmtDate(s.nadac.asOf)})`,
-    s.partd ? ['; ', h('a', { href: 'https://data.cms.gov/provider-summary-by-type-of-service/medicare-part-d-prescribers/quarterly-prescription-drug-plan-formulary-pharmacy-network-and-pricing-information', rel: 'noopener noreferrer' }, 'Medicare Part D plan files'), ` (${s.partd.period})`] : '',
+    'Sources: ', h('a', { href: 'https://data.medicaid.gov/', rel: 'noopener noreferrer' }, 'NADAC'), ` (${nadacWhen(s)})`,
+    s.partd ? ['; ', h('a', { href: 'https://data.cms.gov/provider-summary-by-type-of-service/medicare-part-d-prescribers/quarterly-prescription-drug-plan-formulary-pharmacy-network-and-pricing-information', rel: 'noopener noreferrer' }, 'Medicare Part D plan files'), ` (${partdWhen(s)})`] : '',
     '; ', h('a', { href: 'https://www.nlm.nih.gov/research/umls/rxnorm/', rel: 'noopener noreferrer' }, 'RxNorm'), '. ',
     `Data files built ${fmtDate(m.built)}.`].flat());
 }

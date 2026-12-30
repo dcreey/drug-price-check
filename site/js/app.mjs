@@ -2,8 +2,9 @@
 // The search lives in the address (?q=...), updated with replaceState while typing, so reload, back/forward and
 // shared links show the same results. Each result is a link to the drug's own page (/drug/?drug=...).
 import { searchDrugs, fillEstimate, money, drugQuery } from './core.mjs';
-import { $, h, loadCatalog, loadMeta, fmtDate, renderSources, aiRow } from './ui.mjs';
+import { $, h, loadCatalog, loadMeta, staleWarnings, renderSources, aiRow } from './ui.mjs';
 import { searchText } from './share.mjs';
+import { nadacWhen, partdWhen, priceWhen, staleNotes } from './dates.mjs';
 
 const state = { catalog: null, meta: null, found: [], query: '' };
 
@@ -25,6 +26,7 @@ async function init() {
   $('#ai-search').replaceChildren(ai.el);
   state.ai = ai;
   renderSources($('#sources'), state.meta);
+  $('#stale').replaceChildren(...staleWarnings(state.meta));
   q.addEventListener('input', () => { writeUrl(q.value); render(q.value); });
   // Back/forward and the back-forward cache: show what the address says.
   const fromUrl = () => { const v = new URLSearchParams(location.search).get('q') || ''; q.value = v; render(v); };
@@ -40,9 +42,11 @@ function writeUrl(value) {
 
 function priceText(p) {
   const e = fillEstimate(p);
-  if (!e) return { line: 'No public price', basis: '' };
-  if (e.amount != null) return { line: `${money(e.amount)} for ${e.qty} ${e.units}`, basis: e.label, amount: money(e.amount) };
-  return { line: `${money(e.perUnit, true)} per ${e.unit}`, basis: `${e.label}; enter your amount on the drug page`, amount: `${money(e.perUnit, true)} per ${e.unit}` };
+  const s = state.meta.sources;
+  if (!e) return { line: 'No public price', basis: '', when: `looked in NADAC (${nadacWhen(s)}) and Medicare’s files (${partdWhen(s)})` };
+  const when = priceWhen(e.kind, s);
+  if (e.amount != null) return { line: `${money(e.amount)} for ${e.qty} ${e.units}`, basis: e.label, amount: money(e.amount), when };
+  return { line: `${money(e.perUnit, true)} per ${e.unit}`, basis: `${e.label}; enter your amount on the drug page`, amount: `${money(e.perUnit, true)} per ${e.unit}`, when };
 }
 
 function render(query) {
@@ -52,7 +56,7 @@ function render(query) {
   ul.replaceChildren();
   $('#ai-search').hidden = true;
   if (!query.trim()) {
-    status.textContent = `${state.catalog.groups.length.toLocaleString()} drugs. Prices from the week of ${fmtDate(state.meta.sources.nadac.asOf)}.`;
+    status.textContent = `${state.catalog.groups.length.toLocaleString()} drugs. Pharmacy prices: ${nadacWhen(state.meta.sources)}.`;
     state.found = [];
     return;
   }
@@ -72,6 +76,7 @@ function render(query) {
       h('span', { class: 'r-sub' },
         p.strength ? `${p.strength}${others ? ` · ${others} other strength${others > 1 ? 's' : ''}` : ''}` : '',
         price.basis ? `${p.strength ? ' · ' : ''}${price.basis}` : ''),
+      h('span', { class: 'r-sub' }, `Prices: ${price.when}`),
       group.brands.length ? h('span', { class: 'r-brand' }, 'Brand: ' + group.brands.slice(0, 3).join(', ')) : null,
       h('span', { class: 'r-badges' }, badges))));
   }
@@ -83,10 +88,10 @@ function aiSearchText() {
     query: state.query.trim(),
     url: location.href,
     total: state.found.length,
-    asOf: fmtDate(state.meta.sources.nadac.asOf),
+    stale: staleNotes(state.meta.sources),
     results: state.found.map(({ group, product }) => {
       const t = priceText(product);
-      return { drug: group.name, strength: product.strength || '—', price: t.amount || '—', basis: t.basis };
+      return { drug: group.name, strength: product.strength || '—', price: t.amount || '—', basis: t.basis, when: t.when };
     }),
   });
 }
