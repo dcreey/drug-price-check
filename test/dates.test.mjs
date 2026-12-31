@@ -168,3 +168,17 @@ test('the warning shows on every page and in the copied text', { skip: !have }, 
     assert.match(l.$('plans').seen, /prices are old/);
   } finally { s.nadac.asOf = real; }
 });
+
+test('invalid calendar dates read as unknown, and /plans/ never prints null when period is missing', { skip: !have }, async () => {
+  assert.equal(nadacWhen(sources('2026-99-99')), NO_DATE);
+  assert.equal(partdWhen(sources(null, '2026-13-01 to 2026-12-31')), NO_DATE);
+  const s = meta.sources;
+  const real = s.partd.period;
+  s.partd.period = null;
+  try {
+    const p = await open('/plans/', 'plans.mjs', '', ['plans']);
+    const how = await until(() => p.$('how'));
+    assert.ok(!/\bnull\b/.test(how.textContent), how.textContent);
+    assert.ok(how.textContent.includes(NO_DATE), how.textContent);
+  } finally { s.partd.period = real; }
+});

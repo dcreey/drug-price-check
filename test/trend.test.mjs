@@ -127,3 +127,18 @@ test('sparkline points fit the box and skip missing weeks', () => {
   assert.equal(p[0][1] > p[2][1], true); // higher price, higher on the page
   assert.equal(sparkPoints([1]), '');
 });
+
+test('gaps around 6 months ago, leading nulls, and missing dates never produce Infinity or false shortage notes', () => {
+  // 16-week gap spanning 6 months ago, followed by a noisy recent tail (not steady, so the 6-month branch runs).
+  const gapped = [...Array(130).fill(1), ...Array(16).fill(null), ...[1, 1.3, 1, 1.3, 1, 1.3, 1, 1.3, 1, 1.3, 1, 1.3, 1, 1.3, 1, 1.3, 1, 1.3, 1, 1.3, 1, 1.3, 1]];
+  const r = t(gapped);
+  assert.ok(r && !/Infinity|NaN/.test(r.text), r && r.text);
+  assert.ok(!r.text.includes('shortage'), r.text);
+  // Leading null weeks before the first price.
+  const leading = [...Array(20).fill(null), ...Array(30).fill(1)];
+  const r2 = t(leading);
+  assert.ok(r2 && !/Infinity|NaN/.test(r2.text), r2 && r2.text);
+  // Missing or invalid asOf date.
+  assert.deepEqual(weekly([['2026-11-25', 1]], null), []);
+  assert.equal(trend([['2026-11-25', 1]], { asOf: null }), null);
+});

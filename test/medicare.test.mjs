@@ -101,3 +101,10 @@ test('covered insulin: at most $35 a month and no deductible', () => {
   const r = yearCost(plan('A', { deductible: 615 }), [insulin], R26);
   assert.equal(r.covered, 12 * 35);
 });
+
+test('Q4 Part D files roll over to the next plan year, and missing or invalid periods stay unknown', () => {
+  assert.equal(planYear('2026-10-01 to 2026-12-31'), 2027);
+  assert.equal(planYear('2027-01-01 to 2027-03-31'), 2027);
+  assert.equal(planYear(null), null);
+  assert.equal(planYear('2026-99-99 to 2026-12-31'), null);
+});

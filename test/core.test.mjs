@@ -199,3 +199,10 @@ test('money formatting', () => {
   assert.equal(money(0.161, true), '$0.161');
   assert.equal(money(null), '—');
 });
+
+test('non-numeric values are rejected rather than coerced to zero', () => {
+  assert.equal(money(''), '—');
+  assert.equal(money(false), '—');
+  assert.equal(compareCopay(10, [{ price: '' }, { price: false }]).verdict, null);
+  assert.deepEqual(queryTokens('amoxicillin 400 mg/0 mL'), ['amoxicillin']);
+});
